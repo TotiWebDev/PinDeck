@@ -1,0 +1,96 @@
+/* PinDeck design tokens: primitive -> semantic -> component.
+   App style "accent ladder" (light): the full raspberry only on small marks,
+   its pale tints carry areas. The pins' own images supply the colour. */
+
+/* ---------- Primitive ---------- */
+:root {
+  --gray-0: #ffffff;
+  --gray-25: #fbf7f8;   /* ground, tinted toward the accent */
+  --gray-50: #f3f4f6;
+  --gray-100: #f2f2f2;
+  --gray-200: #e5e7eb;
+  --gray-300: #d1d5db;
+  --gray-600: #5f6672;
+  --gray-700: #374151;
+  --gray-900: #111827;
+
+  --raspberry-50: #fdf2f7;
+  --raspberry-200: #f8dbe8;
+  --raspberry-400: #d4618f;
+  --raspberry-600: #b8336a;
+  --raspberry-900: #6b1d3e;
+
+  --green-100: #dcfce7; --green-700: #247b50; --green-900: #14532d;
+  --red-100: #ffedea;   --red-600: #c4242a;   --red-900: #831c1e;
+  --amber-50: #fffbeb;  --amber-800: #92400e;
+
+  --font-sans: "DM Sans", Inter, system-ui, sans-serif;
+  --fs-12: 12px; --fs-14: 14px; --fs-18: 18px; --fs-24: 24px; --fs-32: 32px;
+  --space-4: 4px; --space-8: 8px; --space-16: 16px; --space-24: 24px; --space-32: 32px;
+  --radius-6: 6px; --radius-8: 8px;
+}
+
+/* ---------- Semantic ---------- */
+:root {
+  --ground: var(--gray-25);
+  --surface: var(--gray-0);
+  --raised: var(--gray-50);
+  --border: var(--gray-200);
+  --rule: var(--gray-100);
+  --control: var(--gray-300);
+  --text: var(--gray-900);
+  --muted: var(--gray-600);
+
+  --accent: var(--raspberry-600);
+  --accent-soft: var(--raspberry-50);
+  --accent-track: var(--raspberry-200);
+  --accent-ink: var(--raspberry-900);
+
+  --positive: var(--green-700);
+  --negative: var(--red-600);
+  --warning: var(--amber-800);
+
+  /* Pin status: each has its own mark, not just a colour (see MASTER.md) */
+  --status-draft-bg: var(--gray-50);        --status-draft-ink: var(--gray-700);
+  --status-scheduled-bg: var(--accent-soft); --status-scheduled-ink: var(--accent-ink);
+  --status-published-bg: var(--green-100);  --status-published-ink: var(--green-900);
+  --status-failed-bg: var(--red-100);       --status-failed-ink: var(--red-900);
+  --status-paused-bg: var(--amber-50);      --status-paused-ink: var(--amber-800);
+
+  --fs-title: var(--fs-32);
+  --fs-section: var(--fs-18);
+  --fs-kpi: var(--fs-24);
+  --fs-body: var(--fs-14);
+  --fs-small: var(--fs-12);
+
+  --gap: var(--space-24);
+  --pad: var(--space-24);
+  --radius-card: var(--radius-8);
+  --radius-control: var(--radius-6);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+/* ---------- Component ---------- */
+:root {
+  --shell-sidebar-width: 230px;
+  --shell-topbar-height: 64px;
+  --nav-pitch: 40px;
+  --nav-active-bg: var(--accent-soft);
+  --nav-active-ink: var(--accent-ink);
+
+  --button-height: 32px;
+  --button-primary-bg: var(--gray-900);   /* near-black primary keeps the hue for data */
+  --button-primary-ink: var(--gray-0);
+  --button-secondary-bg: var(--surface);
+  --button-secondary-border: var(--control);
+
+  --table-row-height: 45px;
+
+  --pin-ratio: 2 / 3;                     /* Pinterest 1000x1500 */
+  --pin-thumb-width: 40px;                /* in lists and calendar cells */
+  --pin-card-width: 160px;                /* in Studio variants and Today queue */
+
+  --calendar-day-line: var(--rule);
+  --calendar-weekend-bg: var(--raised);
+  --calendar-today-line: var(--accent);
+}
