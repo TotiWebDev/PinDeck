@@ -1,0 +1,17 @@
+import { Mark } from "@/components/Mark.tsx";
+import { login } from "@/app/actions.ts";
+
+export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const sp = await searchParams;
+  return (
+    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 16 }}>
+      <form action={login} className="card pad stack" style={{ width: "100%", maxWidth: 360 }}>
+        <span className="brand"><Mark />Boardcast</span>
+        <h1 style={{ fontSize: 24 }}>Log in</h1>
+        {sp.error ? <p role="alert" className="notice" style={{ margin: 0 }}>Wrong password.</p> : null}
+        <label className="field">Password<input type="password" name="password" required autoFocus autoComplete="current-password" /></label>
+        <button className="btn primary">Log in</button>
+      </form>
+    </main>
+  );
+}

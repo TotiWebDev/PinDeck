@@ -1,0 +1,30 @@
+import { createClient } from "@supabase/supabase-js";
+
+// Server-only client with the service role key. Never import this from a client component.
+export const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { persistSession: false },
+});
+
+export type Settings = {
+  tz: string; slots: string[]; daily_cap: number; min_gap_days: number; pins_per_post: number;
+  autopilot: boolean; voice: string; pinterest_username: string | null;
+  pinterest_access_token: string | null; pinterest_refresh_token: string | null;
+  pinterest_token_expires_at: string | null; wp_last_sync: string | null;
+};
+export type Board = { id: string; pinterest_id: string; name: string; description: string; active: boolean; priority: number; daily_cap: number; categories: string[] };
+export type Box = { kind: "image" | "headline" | "subline" | "url"; x: number; y: number; w: number; h: number; size?: number; min?: number; color?: string; align?: "left" | "center" | "right"; weight?: 400 | 700 };
+export type Template = { id: string; name: string; background_url: string | null; font_url: string | null; boxes: Box[]; active: boolean };
+export type Post = { id: string; wp_id: number; url: string; title: string; excerpt: string; content_text: string; image_url: string | null; categories: string[]; board_ids: string[]; published_at: string | null };
+export type Pin = { id: string; post_id: string; template_id: string | null; image_url: string | null; headline: string; subline: string; title: string; description: string; alt_text: string; updated_at: string };
+export type Schedule = { id: string; pin_id: string; board_id: string; publish_at: string; status: "scheduled" | "publishing" | "published" | "failed"; attempts: number; pinterest_pin_id: string | null; error: string | null; published_at: string | null };
+
+/** Throws on a Supabase error so callers never silently act on missing data. */
+export function must<T>(r: { data: T; error: { message: string } | null }): NonNullable<T> {
+  if (r.error) throw new Error(r.error.message);
+  // data is null for writes without .select(); .single() reads already error when the row is missing
+  return r.data as NonNullable<T>;
+}
+
+export async function getSettings(): Promise<Settings> {
+  return must(await db.from("settings").select("*").eq("id", 1).single());
+}
