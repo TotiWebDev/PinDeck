@@ -1,0 +1,90 @@
+import { db, getSettings, must } from "./db.ts";
+
+const API = () => process.env.PINTEREST_API_BASE ?? "https://api.pinterest.com/v5";
+// Token endpoint always lives on the production host, also for sandbox apps.
+const TOKEN_URL = "https://api.pinterest.com/v5/oauth/token";
+export const SCOPES = "boards:read,boards:write,pins:read,pins:write,user_accounts:read";
+export const redirectUri = () => `${process.env.APP_URL}/api/pinterest/callback`;
+
+export function authorizeUrl(state: string): string {
+  const q = new URLSearchParams({
+    client_id: process.env.PINTEREST_APP_ID!, redirect_uri: redirectUri(),
+    response_type: "code", scope: SCOPES, state,
+  });
+  return `https://www.pinterest.com/oauth/?${q}`;
+}
+
+async function tokenRequest(body: Record<string, string>) {
+  const basic = Buffer.from(`${process.env.PINTEREST_APP_ID}:${process.env.PINTEREST_APP_SECRET}`).toString("base64");
+  const res = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(body),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(`Pinterest token error: ${json.message ?? res.status}`);
+  await db.from("settings").update({
+    pinterest_access_token: json.access_token,
+    ...(json.refresh_token ? { pinterest_refresh_token: json.refresh_token } : {}),
+    pinterest_token_expires_at: new Date(Date.now() + json.expires_in * 1000).toISOString(),
+  }).eq("id", 1);
+  return json.access_token as string;
+}
+
+export const exchangeCode = (code: string) =>
+  tokenRequest({ grant_type: "authorization_code", code, redirect_uri: redirectUri() });
+
+async function token(): Promise<string> {
+  const s = await getSettings();
+  if (!s.pinterest_access_token) throw new Error("Pinterest is not connected (Settings → Connect Pinterest).");
+  const expires = s.pinterest_token_expires_at ? Date.parse(s.pinterest_token_expires_at) : 0;
+  if (expires - Date.now() > 10 * 60_000) return s.pinterest_access_token;
+  if (!s.pinterest_refresh_token) throw new Error("Pinterest token expired; reconnect in Settings.");
+  return tokenRequest({ grant_type: "refresh_token", refresh_token: s.pinterest_refresh_token });
+}
+
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(API() + path, {
+    ...init,
+    headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json", ...init.headers },
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Pinterest ${res.status}: ${json.message ?? "request failed"}`);
+  return json as T;
+}
+
+export async function fetchUsername(): Promise<string> {
+  const me = await api<{ username: string }>("/user_account");
+  await db.from("settings").update({ pinterest_username: me.username }).eq("id", 1);
+  return me.username;
+}
+
+/** Pulls every board into the boards table; keeps local settings (active, caps, categories). */
+export async function syncBoards(): Promise<number> {
+  let bookmark: string | undefined;
+  const all: { id: string; name: string; description?: string }[] = [];
+  do {
+    const q = new URLSearchParams({ page_size: "250", ...(bookmark ? { bookmark } : {}) });
+    const page = await api<{ items: typeof all; bookmark?: string }>(`/boards?${q}`);
+    all.push(...page.items);
+    bookmark = page.bookmark ?? undefined;
+  } while (bookmark);
+  if (all.length) {
+    must(await db.from("boards").upsert(
+      all.map((b) => ({ pinterest_id: b.id, name: b.name, description: b.description ?? "", synced_at: new Date().toISOString() })),
+      { onConflict: "pinterest_id" },
+    ));
+  }
+  return all.length;
+}
+
+export async function createPin(p: { boardId: string; title: string; description: string; link: string; altText: string; imageUrl: string }) {
+  return api<{ id: string }>("/pins", {
+    method: "POST",
+    body: JSON.stringify({
+      board_id: p.boardId, title: p.title.slice(0, 100), description: p.description.slice(0, 500),
+      link: p.link, alt_text: p.altText.slice(0, 500),
+      media_source: { source_type: "image_url", url: p.imageUrl },
+    }),
+  });
+}

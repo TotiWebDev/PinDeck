@@ -1,0 +1,167 @@
+"use server";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { COOKIE, safeEqual, sessionToken } from "@/lib/auth.ts";
+import { db, getSettings, must } from "@/lib/db.ts";
+import { makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
+import { syncBoards } from "@/lib/pinterest.ts";
+import { syncPosts } from "@/lib/wordpress.ts";
+import { zonedToUtc } from "@/lib/time.ts";
+
+const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
+const int = (f: FormData, k: string, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(f.get(k)) || min)));
+const list = (f: FormData, k: string) => str(f, k).split(",").map((x) => x.trim()).filter(Boolean);
+
+/** Runs a mutation and comes back to `back` with ?ok= or ?error=, so failures show on the page instead of an error screen. */
+async function run(back: string, fn: () => Promise<string | void>) {
+  let msg: string, key = "ok";
+  try { msg = (await fn()) ?? "Saved."; } catch (e) { key = "error"; msg = e instanceof Error ? e.message : String(e); }
+  revalidatePath("/", "layout");
+  redirect(`${back}${back.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(msg)}`);
+}
+
+export async function login(form: FormData) {
+  const ok = !!process.env.APP_PASSWORD && safeEqual(str(form, "password"), process.env.APP_PASSWORD);
+  if (!ok) redirect("/login?error=1");
+  (await cookies()).set(COOKIE, await sessionToken(), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  redirect("/");
+}
+
+export async function logout() {
+  (await cookies()).delete(COOKIE);
+  redirect("/login");
+}
+
+export async function syncWordPress() {
+  await run("/posts", async () => {
+    const s = await getSettings();
+    const fresh = await syncPosts(s.wp_last_sync);
+    must(await db.from("settings").update({ wp_last_sync: new Date().toISOString() }).eq("id", 1));
+    return `${fresh.length} new posts imported.`;
+  });
+}
+
+export async function syncPinterestBoards() {
+  await run("/boards", async () => `${await syncBoards()} boards synced from Pinterest.`);
+}
+
+export async function createPinsForPost(form: FormData) {
+  const postId = str(form, "post_id", 64);
+  let failed: string | undefined;
+  try { await makePins(postId); } catch (e) { failed = e instanceof Error ? e.message : String(e); }
+  redirect(`/studio/${postId}${failed ? `?error=${encodeURIComponent(failed)}` : ""}`);
+}
+
+export async function addVariation(form: FormData) {
+  const postId = str(form, "post_id", 64);
+  await run(`/studio/${postId}`, async () => { await makePins(postId, 1); return "Variation added."; });
+}
+
+export async function regenerate(form: FormData) {
+  await run(`/studio/${str(form, "post_id", 64)}`, async () => { await regeneratePin(str(form, "pin_id", 64)); return "New copy written."; });
+}
+
+export async function savePin(form: FormData) {
+  await run(`/studio/${str(form, "post_id", 64)}`, async () => {
+    must(await db.from("pins").update({
+      headline: str(form, "headline", 80), subline: str(form, "subline", 100), title: str(form, "title", 100),
+      description: str(form, "description", 500), alt_text: str(form, "alt_text", 500),
+      template_id: str(form, "template_id", 64) || null, image_url: str(form, "image_url", 1000) || null,
+      updated_at: new Date().toISOString(),
+    }).eq("id", str(form, "pin_id", 64)));
+  });
+}
+
+export async function deletePin(form: FormData) {
+  await run(`/studio/${str(form, "post_id", 64)}`, async () => {
+    must(await db.from("pins").delete().eq("id", str(form, "pin_id", 64)));
+    return "Pin deleted.";
+  });
+}
+
+export async function schedule(form: FormData) {
+  await run(`/studio/${str(form, "post_id", 64)}`, async () => {
+    const s = await getSettings();
+    const mode = (["auto", "at", "now"].includes(str(form, "mode")) ? str(form, "mode") : "auto") as "auto" | "at" | "now";
+    const at = mode === "at" ? zonedToUtc(str(form, "date", 10), str(form, "time", 5), s.tz) : undefined;
+    if (at && (isNaN(at.getTime()) || at < new Date())) throw new Error("Pick a date and time in the future.");
+    const pinIds = form.getAll("pin_ids").map(String);
+    if (!pinIds.length) throw new Error("Tick at least one pin.");
+    const r = await schedulePins(pinIds, mode, at, form.getAll("board_ids").map(String));
+    if (mode === "now") await publishDue();
+    return `${r.placed} pins scheduled.${r.unplaced ? ` ${r.unplaced} could not be placed (no unused board or no free slot in 90 days).` : ""}`;
+  });
+}
+
+export async function reschedule(form: FormData) {
+  await run(str(form, "back", 200) || "/calendar", async () => {
+    const s = await getSettings();
+    const at = zonedToUtc(str(form, "date", 10), str(form, "time", 5), s.tz);
+    if (isNaN(at.getTime())) throw new Error("Invalid date or time.");
+    must(await db.from("schedules").update({ publish_at: at.toISOString(), board_id: str(form, "board_id", 64), status: "scheduled", attempts: 0, error: null })
+      .eq("id", str(form, "schedule_id", 64)).in("status", ["scheduled", "failed"]));
+    return "Moved.";
+  });
+}
+
+export async function unschedule(form: FormData) {
+  await run(str(form, "back", 200) || "/calendar", async () => {
+    must(await db.from("schedules").delete().eq("id", str(form, "schedule_id", 64)).in("status", ["scheduled", "failed"]));
+    return "Removed from the calendar.";
+  });
+}
+
+export async function retry(form: FormData) {
+  await run("/history", async () => {
+    must(await db.from("schedules").update({ status: "scheduled", attempts: 0, error: null, publish_at: new Date().toISOString() })
+      .eq("id", str(form, "schedule_id", 64)).eq("status", "failed"));
+    const r = await publishDue();
+    return r.failed ? "Retried — it failed again, see the error." : "Published.";
+  });
+}
+
+export async function updateBoard(form: FormData) {
+  await run("/boards", async () => {
+    must(await db.from("boards").update({
+      active: form.get("active") === "on", priority: int(form, "priority", 1, 3),
+      daily_cap: int(form, "daily_cap", 0, 20), categories: list(form, "categories"),
+    }).eq("id", str(form, "board_id", 64)));
+  });
+}
+
+export async function saveSettings(form: FormData) {
+  await run("/settings", async () => {
+    const tz = str(form, "tz", 64);
+    try { new Intl.DateTimeFormat("en", { timeZone: tz }); } catch { throw new Error(`Unknown timezone "${tz}".`); }
+    const slots = list(form, "slots");
+    if (!slots.length || !slots.every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw new Error("Times must look like 08:00, 12:30.");
+    must(await db.from("settings").update({
+      tz, slots, daily_cap: int(form, "daily_cap", 1, 50), min_gap_days: int(form, "min_gap_days", 0, 60),
+      pins_per_post: int(form, "pins_per_post", 1, 10), autopilot: form.get("autopilot") === "on", voice: str(form, "voice", 1000),
+    }).eq("id", 1));
+  });
+}
+
+async function upload(file: FormDataEntryValue | null, folder: string, allowed: RegExp): Promise<string | undefined> {
+  if (!(file instanceof File) || !file.size) return undefined;
+  if (!allowed.test(file.name)) throw new Error(`${file.name}: file type not allowed.`);
+  if (file.size > 8 * 1024 * 1024) throw new Error(`${file.name}: larger than 8 MB.`);
+  const key = `${folder}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+  must(await db.storage.from("templates").upload(key, file, { contentType: file.type || undefined }));
+  return db.storage.from("templates").getPublicUrl(key).data.publicUrl;
+}
+
+export async function saveTemplate(form: FormData) {
+  await run("/templates", async () => {
+    let boxes: unknown;
+    try { boxes = JSON.parse(str(form, "boxes", 20000) || "[]"); } catch { throw new Error("Text boxes must be valid JSON."); }
+    if (!Array.isArray(boxes)) throw new Error("Text boxes must be a JSON list.");
+    const background_url = await upload(form.get("background"), "backgrounds", /\.(png|jpe?g)$/i);
+    const font_url = await upload(form.get("font"), "fonts", /\.(ttf|otf|woff)$/i); // the renderer cannot read woff2
+    const id = str(form, "template_id", 64);
+    const row = { name: str(form, "name", 80) || "Untitled", boxes, active: form.get("active") === "on", ...(background_url ? { background_url } : {}), ...(font_url ? { font_url } : {}) };
+    must(id ? await db.from("templates").update(row).eq("id", id) : await db.from("templates").insert(row));
+    return "Template saved.";
+  });
+}

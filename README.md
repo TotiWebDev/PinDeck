@@ -1,2 +1,66 @@
-# PinDeck
-Pinterest dashboard with auto pins and design with boards management
+# Boardcast
+
+Turns WordPress blog posts into branded Pinterest pins: Gemini writes the copy, your Canva templates supply the design, and the app spreads the pins across your boards on a calendar and publishes them on time.
+
+The repo is called PinDeck, but the app is named **Boardcast**. Pinterest's brand guidelines don't allow "Pin" or "Pinterest" in an app's name, so the name you register with Pinterest must not use them either.
+
+## How it works
+
+```
+WordPress post ─▶ Gemini writes N pin variations ─▶ rendered on your templates (1000×1500 PNG)
+      ─▶ boards picked (category mapping → Gemini's picks → priority)
+      ─▶ spread over your daily time slots ─▶ published by the cron ─▶ logged in History
+```
+
+- **Autopilot** (Settings): new WordPress posts are found within 5 minutes, and their pins are made and scheduled automatically.
+- **Manual**: Posts → Make pins → Studio (edit, re-render, rewrite) → Schedule: spread automatically, at a time you pick, or now.
+- **Rules** the scheduler always follows: a daily cap, a per-board daily cap, one pin per time slot, pins of the same post N days apart, and never the same post twice on one board.
+- **Failures** are retried 3 times (15 and 30 min apart). After that they show on Today and in History with Pinterest's error and a Retry button.
+
+## Stack
+
+Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini REST API (free tier) · Pinterest API v5 · pins rendered with `next/og`. Single user, password login.
+
+## Setup
+
+1. **Database.** In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`. It creates the tables and the public `templates` storage bucket. If the project already has tables called `settings`, `boards`, `posts`, `pins`, `templates` or `schedules` (for example from an earlier app), use a fresh project instead.
+2. **Environment.** Copy `.env.example` to `.env.local` and fill it in. The Supabase service role key is under Project Settings → API.
+3. **Run locally.**
+   ```bash
+   npm install
+   ```
+   ```bash
+   npm run dev
+   ```
+4. **Deploy** to Vercel with the same environment variables, and set `APP_URL` to the deployed URL.
+5. **Cron.** Edit and run `supabase/cron.sql`. It calls `/api/cron/tick` every 5 minutes.
+6. **Pinterest app.** Create the app at developers.pinterest.com:
+   - Redirect URI: `https://YOUR-APP/api/pinterest/callback`
+   - Website: `https://YOUR-APP/about`, privacy policy: `https://YOUR-APP/privacy`
+   - While on Trial access, set `PINTEREST_API_BASE=https://api-sandbox.pinterest.com/v5`. Sandbox pins are visible only to you.
+   - Then Settings → Connect Pinterest → Boards: map WordPress categories to boards.
+7. **Templates.** Add your Canva designs under Templates; the steps are on that page.
+
+## Getting Standard access approved (why the last app may have been rejected)
+
+Pinterest reviews each app by hand. The common reasons for rejection are:
+
+- The app name uses "Pin" or "Pinterest", or the logo uses Pinterest's marks.
+- There's no live website or privacy policy. This app has `/about` and `/privacy`; deploy it before you apply.
+- The use case is unclear. Describe it as: *"Private tool for one blogger: creates and schedules pins linking to my own WordPress articles on my own account."*
+- The demo video doesn't show the full flow. Record it in Trial or sandbox mode: log in, connect Pinterest (show the OAuth consent screen), pick a post, show the generated pin, schedule it, then show it created in the sandbox and listed in History.
+
+## Tests
+
+```bash
+npm test
+```
+
+These cover the scheduler (board choice, caps, gaps, time zones) and headline fitting.
+
+## Known limits (v1)
+
+- Headline auto-fit estimates text width (`lib/fit.ts`). Check the preview when you use very wide or very narrow brand fonts.
+- Calendar moves use a form, not drag and drop.
+- Brand fonts must be TTF, OTF or WOFF, not WOFF2.
+- One Pinterest account and one blog.
