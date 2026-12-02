@@ -1,6 +1,7 @@
 import { db, getSettings, must } from "./db.ts";
 
-const API = () => process.env.PINTEREST_API_BASE ?? "https://api.pinterest.com/v5";
+// trim + || : a pasted space or an empty value would otherwise send requests to the wrong host
+const API = () => (process.env.PINTEREST_API_BASE?.trim() || "https://api.pinterest.com/v5").replace(/\/$/, "");
 // Token endpoint always lives on the production host, also for sandbox apps.
 const TOKEN_URL = "https://api.pinterest.com/v5/oauth/token";
 export const SCOPES = "boards:read,boards:write,pins:read,pins:write,user_accounts:read";
@@ -36,7 +37,7 @@ export const exchangeCode = (code: string) =>
 
 async function token(): Promise<string> {
   // A token pasted from the developer portal (e.g. the 30-day sandbox token) wins over the OAuth one
-  if (process.env.PINTEREST_ACCESS_TOKEN) return process.env.PINTEREST_ACCESS_TOKEN;
+  if (process.env.PINTEREST_ACCESS_TOKEN?.trim()) return process.env.PINTEREST_ACCESS_TOKEN.trim();
   const s = await getSettings();
   if (!s.pinterest_access_token) throw new Error("Pinterest is not connected (Settings → Connect Pinterest).");
   const expires = s.pinterest_token_expires_at ? Date.parse(s.pinterest_token_expires_at) : 0;
@@ -51,7 +52,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json", ...init.headers },
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Pinterest ${res.status}: ${json.message ?? "request failed"}`);
+  if (!res.ok) throw new Error(`Pinterest ${res.status} from ${new URL(API()).host}: ${json.message ?? "request failed"}`);
   return json as T;
 }
 
