@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { COOKIE, isValidSession, safeEqual, sessionToken } from "@/lib/auth.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { importPosts, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
-import { syncBoards } from "@/lib/pinterest.ts";
+import { createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 
 const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
@@ -46,7 +46,17 @@ export async function syncWordPress() {
 }
 
 export async function syncPinterestBoards() {
-  await run("/boards", async () => `${await syncBoards()} boards synced from Pinterest.`);
+  await run("/boards", async () => { await fetchUsername(); return `${await syncBoards()} boards synced from Pinterest.`; });
+}
+
+export async function addBoard(form: FormData) {
+  await run("/boards", async () => {
+    const name = str(form, "name", 50);
+    if (!name) throw new Error("Give the board a name.");
+    await createBoard(name);
+    await syncBoards();
+    return `Board “${name}” created on Pinterest.`;
+  });
 }
 
 export async function createPinsForPost(form: FormData) {

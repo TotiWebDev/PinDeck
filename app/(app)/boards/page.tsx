@@ -2,7 +2,7 @@ import { db, getSettings, must, type Board } from "@/lib/db.ts";
 import { Submit } from "@/components/Submit.tsx";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
-import { syncPinterestBoards, updateBoard } from "@/app/actions.ts";
+import { addBoard, syncPinterestBoards, updateBoard } from "@/app/actions.ts";
 
 export default async function Boards({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -20,7 +20,13 @@ export default async function Boards({ searchParams }: { searchParams: Promise<{
           <h1>Boards</h1>
           <span className="muted">{boards.length} boards · {boards.filter((b) => b.active).length} receiving pins · posts go first to boards that list their WordPress category</span>
         </div>
-        <form action={syncPinterestBoards}><Submit pending="Syncing…" className="btn primary">Sync boards from Pinterest</Submit></form>
+        <div className="row">
+          <form action={addBoard} className="row">
+            <input name="name" aria-label="New board name" placeholder="New board name" maxLength={50} required />
+            <Submit pending="Creating…" className="btn">Create board</Submit>
+          </form>
+          <form action={syncPinterestBoards}><Submit pending="Syncing…" className="btn primary">Sync boards from Pinterest</Submit></form>
+        </div>
       </div>
       <Flash sp={sp} />
       {cats.length ? <p className="small muted" style={{ margin: 0 }}>Your WordPress categories: {cats.join(", ")}</p> : null}
