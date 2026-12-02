@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Submit } from "@/components/Submit.tsx";
+import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
@@ -48,7 +50,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
             <strong style={{ fontSize: 18 }}>{newest.title}</strong>
             <span>No pins yet.</span>
           </div>
-          <form action={createPinsForPost}><input type="hidden" name="post_id" value={newest.id} /><button className="btn accent">Make pins</button></form>
+          <form action={createPinsForPost}><input type="hidden" name="post_id" value={newest.id} /><Submit pending="Writing pins with Gemini…" className="btn accent">Make pins</Submit></form>
         </section>
       ) : null}
 
@@ -65,7 +67,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
           {rows.length ? rows.map((r) => (
             <div className="listrow" key={r.id}>
               <span className="num" style={{ width: 48 }}>{fmt(r.publish_at, s.tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
-              <img className="thumb" src={`/api/pins/${r.pins.id}/image?v=${Date.parse(r.pins.updated_at)}`} alt="" />
+              <img className="thumb" src={pinImagePath(r.pins)} alt="" />
               <div className="grow stack" style={{ gap: 2 }}>
                 <Link className="ellipsis" href={`/studio/${r.pins.posts.id}`}>{r.pins.title}</Link>
                 <span className="small muted">to {r.boards.name}</span>
@@ -78,13 +80,13 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
           <h2 style={{ fontSize: 16 }}>Needs you</h2>
           {fails.length ? fails.map((r) => (
             <div className="card pad row" key={r.id} style={{ alignItems: "flex-start" }}>
-              <img className="thumb" src={`/api/pins/${r.pins.id}/image?v=${Date.parse(r.pins.updated_at)}`} alt="" />
+              <img className="thumb" src={pinImagePath(r.pins)} alt="" />
               <div className="grow stack" style={{ gap: 6 }}>
                 <strong>{r.pins.title}</strong>
                 <span className="small muted">to {r.boards.name}: {r.error}</span>
                 <div className="row">
                   <Link className="btn" href={`/studio/${r.pins.posts.id}`}>Fix in Studio</Link>
-                  <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><button className="btn ghost">Retry</button></form>
+                  <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><Submit className="btn ghost">Retry</Submit></form>
                 </div>
               </div>
             </div>

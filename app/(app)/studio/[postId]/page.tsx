@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Submit } from "@/components/Submit.tsx";
+import { pinImagePath } from "@/lib/pinimage.ts";
 import { notFound } from "next/navigation";
 import { db, getSettings, must, type Board, type Pin, type Post, type Template } from "@/lib/db.ts";
 import { fmt, localDate, addDays } from "@/lib/time.ts";
@@ -29,7 +31,7 @@ export default async function Studio({ params, searchParams }: { params: Promise
           <h1 style={{ fontSize: 24 }}>{post.title}</h1>
           <a className="small" href={post.url} target="_blank" rel="noreferrer">{post.url}</a>
         </div>
-        <form action={addVariation}><input type="hidden" name="post_id" value={post.id} /><button className="btn">+ Variation</button></form>
+        <form action={addVariation}><input type="hidden" name="post_id" value={post.id} /><Submit pending="Writing…" className="btn">+ Variation</Submit></form>
       </div>
       <Flash sp={sp} />
       {!pins.length ? <p className="muted">No pins yet. Go back to Posts and press “Make pins”.</p> : null}
@@ -41,7 +43,7 @@ export default async function Studio({ params, searchParams }: { params: Promise
             return (
               <section key={pin.id} className="card pad" aria-label={`Pin ${i + 1}`} style={{ display: "grid", gridTemplateColumns: "minmax(160px,240px) minmax(0,1fr)", gap: 24 }}>
                 <div className="stack" style={{ gap: 8 }}>
-                  <img src={`/api/pins/${pin.id}/image?v=${Date.parse(pin.updated_at)}`} alt={pin.alt_text} style={{ width: "100%", aspectRatio: "2/3", borderRadius: 8, background: "var(--raised)" }} />
+                  <img src={pinImagePath(pin)} alt={pin.alt_text} style={{ width: "100%", aspectRatio: "2/3", borderRadius: 8, background: "var(--raised)" }} />
                   {mine.map((x) => <span key={x.id} className="small"><span className={`tag ${x.status}`}>{x.status}</span> {fmt(x.publish_at, s.tz)} · {x.boards.name}</span>)}
                 </div>
                 <form action={savePin} className="stack" style={{ gap: 12 }}>
@@ -64,9 +66,9 @@ export default async function Studio({ params, searchParams }: { params: Promise
                   <label className="field">Description (max 500)<textarea name="description" rows={4} maxLength={500} defaultValue={pin.description} /></label>
                   <label className="field">Alt text<input name="alt_text" maxLength={500} defaultValue={pin.alt_text} /></label>
                   <div className="row">
-                    <button className="btn primary">Save and re-render</button>
-                    <button className="btn" formAction={regenerate}>Rewrite with Gemini</button>
-                    {!live.has(pin.id) ? <button className="btn ghost" formAction={deletePin}>Delete</button> : null}
+                    <Submit className="btn primary">Save and re-render</Submit>
+                    <Submit pending="Rewriting…" className="btn" formAction={regenerate}>Rewrite with Gemini</Submit>
+                    {!live.has(pin.id) ? <Submit className="btn ghost" formAction={deletePin}>Delete</Submit> : null}
                   </div>
                 </form>
               </section>
@@ -106,7 +108,7 @@ export default async function Studio({ params, searchParams }: { params: Promise
             </div>
             <label className="row"><input type="radio" name="mode" value="now" />Publish the first pin now</label>
           </fieldset>
-          <button className="btn primary" disabled={!pins.length}>Schedule</button>
+          <Submit pending="Scheduling…" className="btn primary" disabled={!pins.length}>Schedule</Submit>
           <span className="small muted">Times in {s.tz}. Max {s.daily_cap} pins a day across the account.</span>
         </form>
       </div>

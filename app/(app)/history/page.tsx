@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Submit } from "@/components/Submit.tsx";
+import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
@@ -36,13 +38,13 @@ export default async function History({ searchParams }: { searchParams: Promise<
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="num" style={{ textAlign: "left", whiteSpace: "nowrap" }}>{fmt(r.published_at ?? r.publish_at, s.tz)}</td>
-                <td><div className="row" style={{ flexWrap: "nowrap" }}><img className="thumb" style={{ width: 24 }} src={`/api/pins/${r.pins.id}/image?v=${Date.parse(r.pins.updated_at)}`} alt="" /><Link href={`/studio/${r.pins.posts.id}`}>{r.pins.title}</Link></div></td>
+                <td><div className="row" style={{ flexWrap: "nowrap" }}><img className="thumb" style={{ width: 24 }} src={pinImagePath(r.pins)} alt="" /><Link href={`/studio/${r.pins.posts.id}`}>{r.pins.title}</Link></div></td>
                 <td>{r.boards.name}</td>
                 <td className="muted">{new URL(r.pins.posts.url).pathname}</td>
                 <td><span className={`tag ${r.status}`}>{r.status}</span>{r.error ? <span className="small" style={{ color: "var(--status-failed-ink)", marginLeft: 8 }}>{r.error}</span> : null}</td>
                 <td>{r.status === "published" && r.pinterest_pin_id
                   ? <a className="btn ghost" href={`https://www.pinterest.com/pin/${r.pinterest_pin_id}/`} target="_blank" rel="noreferrer">View on Pinterest</a>
-                  : r.status === "failed" ? <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><button className="btn">Retry</button></form> : null}
+                  : r.status === "failed" ? <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><Submit className="btn">Retry</Submit></form> : null}
                 </td>
               </tr>
             ))}

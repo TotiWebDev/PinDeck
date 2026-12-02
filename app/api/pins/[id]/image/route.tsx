@@ -80,6 +80,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         })}
       </div>
     ),
-    { width: W, height: H, fonts, headers: { "Cache-Control": "public, max-age=300" } },
+    { width: W, height: H, fonts, headers: { "Cache-Control": "public, max-age=300, s-maxage=86400" } },
   );
 }

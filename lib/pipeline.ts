@@ -3,6 +3,7 @@ import { plan } from "./distribute.ts";
 import { writeCopy } from "./gemini.ts";
 import { createPin } from "./pinterest.ts";
 import { pinImageUrl } from "./pinimage.ts";
+import { nextAttempt } from "./retry.ts";
 import { syncPosts } from "./wordpress.ts";
 
 const activeBoards = async () => must(await db.from("boards").select("*").eq("active", true)) as Board[];
@@ -26,6 +27,7 @@ export async function regeneratePin(pinId: string) {
   const s = await getSettings();
   const pin = must(await db.from("pins").select("*, posts(*)").eq("id", pinId).single());
   const copy = await writeCopy(pin.posts as Post, await activeBoards(), 1, s.voice);
+  if (!copy.pins[0]) throw new Error("Gemini returned no copy. Try again.");
   must(await db.from("pins").update({ ...copy.pins[0], updated_at: new Date().toISOString() }).eq("id", pinId));
 }
 
@@ -68,6 +70,9 @@ export async function schedulePins(pinIds: string[], mode: "auto" | "at" | "now"
 
 /** Publishes due pins. Claims each row first so two overlapping runs never post the same pin twice. */
 export async function publishDue(limit = 10) {
+  // A run that died mid-post leaves rows in "publishing"; the pin may or may not be live, so a person must check
+  await db.from("schedules").update({ status: "failed", error: "Interrupted, check Pinterest before retrying" })
+    .eq("status", "publishing").lt("publish_at", new Date(Date.now() - 10 * 60_000).toISOString());
   const due = must(await db.from("schedules").select("*").eq("status", "scheduled").lte("publish_at", new Date().toISOString()).order("publish_at").limit(limit)) as Schedule[];
   let ok = 0, failed = 0;
   for (const s of due) {
@@ -81,37 +86,38 @@ export async function publishDue(limit = 10) {
         link: pin.posts.url, altText: pin.alt_text, imageUrl: pinImageUrl(pin),
       });
       must(await db.from("schedules").update({ status: "published", pinterest_pin_id: res.id, published_at: new Date().toISOString(), error: null }).eq("id", s.id));
-      await db.from("publish_log").insert({ schedule_id: s.id, ok: true, pinterest_pin_id: res.id });
       ok++;
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
-      const attempts = s.attempts + 1;
-      // 3 tries, 15 then 30 minutes apart, then it waits for a manual retry
-      await db.from("schedules").update(attempts < 3
-        ? { status: "scheduled", attempts, error, publish_at: new Date(Date.now() + attempts * 15 * 60_000).toISOString() }
-        : { status: "failed", attempts, error }).eq("id", s.id);
-      await db.from("publish_log").insert({ schedule_id: s.id, ok: false, error });
+      await db.from("schedules").update({ ...nextAttempt(s.attempts, new Date()), error }).eq("id", s.id);
       failed++;
     }
   }
   return { ok, failed };
 }
 
-/** Cron entry: import new WordPress posts (autopilot makes and schedules their pins), then publish what is due. */
-export async function tick() {
+/** Imports new WordPress posts; with autopilot on, makes and schedules their pins. Used by the Sync button and the cron. */
+export async function importPosts() {
   const s = await getSettings();
   const started = new Date().toISOString();
-  const fresh = await syncPosts(s.wp_last_sync);
+  const fresh = await syncPosts(!s.wp_last_sync);
   must(await db.from("settings").update({ wp_last_sync: started }).eq("id", 1));
-  const auto: string[] = [];
+  const autopiloted: string[] = [], errors: string[] = [];
   // First sync imports the back catalogue; autopilot only acts on posts published after that.
   if (s.autopilot && s.wp_last_sync) {
     for (const post of fresh) {
-      const pins = await makePins(post.id);
-      await schedulePins(pins.map((p) => p.id), "auto");
-      auto.push(post.title);
+      try {
+        const pins = await makePins(post.id);
+        await schedulePins(pins.map((p) => p.id), "auto");
+        autopiloted.push(post.title);
+      } catch (e) { errors.push(`${post.title}: ${e instanceof Error ? e.message : e}`); }
     }
   }
+  return { imported: fresh.length, autopiloted, errors };
+}
+
+/** Cron entry: publish what is due first (so a slow import never delays it), then import. */
+export async function tick() {
   const published = await publishDue();
-  return { imported: fresh.length, autopiloted: auto, ...published };
+  return { ...published, ...(await importPosts()) };
 }

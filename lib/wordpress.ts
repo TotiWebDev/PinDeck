@@ -10,13 +10,12 @@ export const stripHtml = (html: string) =>
   html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")
     .replace(/&[#\w]+;/g, (e) => ENTITIES[e] ?? " ").replace(/\s+/g, " ").trim();
 
-/** Imports published posts newer than the last sync (all posts, up to 1000, on first run). Returns new posts. */
-export async function syncPosts(since: string | null): Promise<Post[]> {
+/** Imports the latest 100 published posts (all, up to 1000, when `all`). Returns posts not seen before, so back-dated or late posts are not missed. */
+export async function syncPosts(all: boolean): Promise<Post[]> {
   const base = process.env.WP_URL!.replace(/\/$/, "");
   const fresh: Post[] = [];
-  for (let page = 1; page <= 10; page++) {
+  for (let page = 1; page <= (all ? 10 : 1); page++) {
     const q = new URLSearchParams({ per_page: "100", page: String(page), _embed: "wp:featuredmedia,wp:term", orderby: "date", order: "desc", status: "publish" });
-    if (since) q.set("after", since);
     const res = await fetch(`${base}/wp-json/wp/v2/posts?${q}`);
     if (res.status === 400 && page > 1) break; // past the last page
     if (!res.ok) throw new Error(`WordPress ${res.status} at ${base}/wp-json/wp/v2/posts`);

@@ -1,4 +1,5 @@
 import { getSettings } from "@/lib/db.ts";
+import { Submit } from "@/components/Submit.tsx";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
 import { saveSettings } from "@/app/actions.ts";
@@ -32,7 +33,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <label className="row"><input type="checkbox" name="autopilot" defaultChecked={s.autopilot} />Autopilot: when a new WordPress post is published, make its pins and schedule them without asking</label>
         <h2 style={{ fontSize: 16, marginTop: 8 }}>Writing voice for Gemini</h2>
         <label className="field">Tone, language and words to avoid<textarea name="voice" rows={3} maxLength={1000} defaultValue={s.voice} /></label>
-        <div><button className="btn primary">Save settings</button></div>
+        <div><Submit className="btn primary">Save settings</Submit></div>
       </form>
       <section className="card pad stack" style={{ gap: 6 }} aria-label="Connections">
         <h2 style={{ fontSize: 16 }}>Connections</h2>

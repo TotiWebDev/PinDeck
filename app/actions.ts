@@ -2,19 +2,24 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { COOKIE, safeEqual, sessionToken } from "@/lib/auth.ts";
+import { COOKIE, isValidSession, safeEqual, sessionToken } from "@/lib/auth.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
-import { makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
+import { importPosts, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
 import { syncBoards } from "@/lib/pinterest.ts";
-import { syncPosts } from "@/lib/wordpress.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 
 const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
 const int = (f: FormData, k: string, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(f.get(k)) || min)));
 const list = (f: FormData, k: string) => str(f, k).split(",").map((x) => x.trim()).filter(Boolean);
 
+/** Server actions are public endpoints, so each one checks the session itself (the proxy only guards pages). */
+async function guard() {
+  if (!(await isValidSession((await cookies()).get(COOKIE)?.value))) redirect("/login");
+}
+
 /** Runs a mutation and comes back to `back` with ?ok= or ?error=, so failures show on the page instead of an error screen. */
 async function run(back: string, fn: () => Promise<string | void>) {
+  await guard();
   let msg: string, key = "ok";
   try { msg = (await fn()) ?? "Saved."; } catch (e) { key = "error"; msg = e instanceof Error ? e.message : String(e); }
   revalidatePath("/", "layout");
@@ -23,7 +28,7 @@ async function run(back: string, fn: () => Promise<string | void>) {
 
 export async function login(form: FormData) {
   const ok = !!process.env.APP_PASSWORD && safeEqual(str(form, "password"), process.env.APP_PASSWORD);
-  if (!ok) redirect("/login?error=1");
+  if (!ok) { await new Promise((r) => setTimeout(r, 1000)); redirect("/login?error=1"); } // slows password guessing
   (await cookies()).set(COOKIE, await sessionToken(), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
   redirect("/");
 }
@@ -35,10 +40,8 @@ export async function logout() {
 
 export async function syncWordPress() {
   await run("/posts", async () => {
-    const s = await getSettings();
-    const fresh = await syncPosts(s.wp_last_sync);
-    must(await db.from("settings").update({ wp_last_sync: new Date().toISOString() }).eq("id", 1));
-    return `${fresh.length} new posts imported.`;
+    const r = await importPosts();
+    return `${r.imported} new posts imported.${r.autopiloted.length ? ` Autopilot made pins for ${r.autopiloted.length}.` : ""}`;
   });
 }
 
@@ -47,9 +50,12 @@ export async function syncPinterestBoards() {
 }
 
 export async function createPinsForPost(form: FormData) {
+  await guard();
   const postId = str(form, "post_id", 64);
   let failed: string | undefined;
-  try { await makePins(postId); } catch (e) { failed = e instanceof Error ? e.message : String(e); }
+  // A second click (or a second tab) must not write a second set of pins
+  const has = must(await db.from("pins").select("id").eq("post_id", postId).limit(1));
+  try { if (!has.length) await makePins(postId); } catch (e) { failed = e instanceof Error ? e.message : String(e); }
   redirect(`/studio/${postId}${failed ? `?error=${encodeURIComponent(failed)}` : ""}`);
 }
 
@@ -125,7 +131,7 @@ export async function updateBoard(form: FormData) {
   await run("/boards", async () => {
     must(await db.from("boards").update({
       active: form.get("active") === "on", priority: int(form, "priority", 1, 3),
-      daily_cap: int(form, "daily_cap", 0, 20), categories: list(form, "categories"),
+      daily_cap: int(form, "daily_cap", 1, 20), categories: list(form, "categories"),
     }).eq("id", str(form, "board_id", 64)));
   });
 }
@@ -146,7 +152,7 @@ export async function saveSettings(form: FormData) {
 async function upload(file: FormDataEntryValue | null, folder: string, allowed: RegExp): Promise<string | undefined> {
   if (!(file instanceof File) || !file.size) return undefined;
   if (!allowed.test(file.name)) throw new Error(`${file.name}: file type not allowed.`);
-  if (file.size > 8 * 1024 * 1024) throw new Error(`${file.name}: larger than 8 MB.`);
+  if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name}: larger than 4 MB.`); // matches bodySizeLimit in next.config.ts
   const key = `${folder}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, "_")}`;
   must(await db.storage.from("templates").upload(key, file, { contentType: file.type || undefined }));
   return db.storage.from("templates").getPublicUrl(key).data.publicUrl;
