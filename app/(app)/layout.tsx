@@ -28,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="row" style={{ marginLeft: "auto", borderLeft: "1px solid var(--rule)", paddingLeft: 16, minHeight: 64 }}>
             <span>{s.pinterest_username ? `@${s.pinterest_username}` : <Link href="/settings">Connect Pinterest</Link>}</span>
             <form action={logout}><Submit className="btn ghost">Log out</Submit></form>
+            <a className="small muted" href="/privacy">Privacy policy</a>
           </div>
         </header>
         <main className="main">{children}</main>

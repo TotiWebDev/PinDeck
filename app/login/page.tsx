@@ -12,6 +12,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         {sp.error ? <p role="alert" className="notice" style={{ margin: 0 }}>Wrong password.</p> : null}
         <label className="field">Password<input type="password" name="password" required autoFocus autoComplete="current-password" /></label>
         <Submit className="btn primary">Log in</Submit>
+        <span className="small muted"><a href="/about">About</a> · <a href="/privacy">Privacy policy</a></span>
       </form>
     </main>
   );
