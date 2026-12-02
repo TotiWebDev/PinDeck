@@ -2,8 +2,8 @@ import { db, getSettings, must } from "./db.ts";
 
 // trim + || : a pasted space or an empty value would otherwise send requests to the wrong host
 const API = () => (process.env.PINTEREST_API_BASE?.trim() || "https://api.pinterest.com/v5").replace(/\/$/, "");
-// Token endpoint always lives on the production host, also for sandbox apps.
-const TOKEN_URL = "https://api.pinterest.com/v5/oauth/token";
+// Sandbox tokens come from the sandbox host (Pinterest sandbox docs), so the token URL follows the API base.
+const TOKEN_URL = () => `${API()}/oauth/token`;
 export const SCOPES = "boards:read,boards:write,pins:read,pins:write,user_accounts:read";
 export const redirectUri = () => `${process.env.APP_URL}/api/pinterest/callback`;
 
@@ -17,7 +17,7 @@ export function authorizeUrl(state: string): string {
 
 async function tokenRequest(body: Record<string, string>) {
   const basic = Buffer.from(`${process.env.PINTEREST_APP_ID}:${process.env.PINTEREST_APP_SECRET}`).toString("base64");
-  const res = await fetch(TOKEN_URL, {
+  const res = await fetch(TOKEN_URL(), {
     method: "POST",
     headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(body),
