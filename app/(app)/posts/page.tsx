@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Submit } from "@/components/Submit.tsx";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
@@ -23,7 +24,7 @@ export default async function Posts({ searchParams }: { searchParams: Promise<Sp
           <h1>Posts</h1>
           <span className="muted">From your WordPress blog · last synced {s.wp_last_sync ? fmt(s.wp_last_sync, s.tz) : "never"}</span>
         </div>
-        <form action={syncWordPress}><button className="btn primary">Sync WordPress</button></form>
+        <form action={syncWordPress}><Submit pending="Syncing…" className="btn primary">Sync WordPress</Submit></form>
       </div>
       <Flash sp={sp} />
       <div className="row">
@@ -48,7 +49,7 @@ export default async function Posts({ searchParams }: { searchParams: Promise<Sp
                 <td className="num">{count(p, "published")}</td>
                 <td>{p.pins.length
                   ? <Link className="btn" href={`/studio/${p.id}`}>Open Studio</Link>
-                  : <form action={createPinsForPost}><input type="hidden" name="post_id" value={p.id} /><button className="btn accent">Make {s.pins_per_post} pins</button></form>}
+                  : <form action={createPinsForPost}><input type="hidden" name="post_id" value={p.id} /><Submit pending="Writing pins with Gemini…" className="btn accent">Make {s.pins_per_post} pins</Submit></form>}
                 </td>
               </tr>
             ))}

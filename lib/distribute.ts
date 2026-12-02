@@ -34,7 +34,7 @@ export function plan(input: PlanInput): Placement[] {
 
   for (const pin of input.pins) {
     const used = new Set(busy.filter((b) => b.postId === pin.postId).map((b) => b.boardId));
-    const board = input.boards.find((b) => !used.has(b.id));
+    const board = input.boards.find((b) => !used.has(b.id) && b.dailyCap >= 1);
     if (!board) continue;
 
     if (input.firstAt && out.length === 0) {

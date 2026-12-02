@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 
 // Server-only client with the service role key. Never import this from a client component.
-export const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+// Placeholders keep builds working where the env vars are missing (preview deploys); /api/health names what is missing.
+export const db = createClient(process.env.SUPABASE_URL || "https://missing-supabase-url.invalid", process.env.SUPABASE_SERVICE_ROLE_KEY || "missing", {
   auth: { persistSession: false },
 });
 

@@ -1,4 +1,5 @@
 import { db, must, type Template } from "@/lib/db.ts";
+import { Submit } from "@/components/Submit.tsx";
 import { Flash } from "@/components/Flash.tsx";
 import { saveTemplate } from "@/app/actions.ts";
 
@@ -30,7 +31,7 @@ function TemplateForm({ t, sampleId }: { t?: Template; sampleId?: string }) {
         <label className="field">Boxes (position in px on the 1000 × 1500 pin; kinds: image, headline, subline, url)
           <textarea name="boxes" rows={8} defaultValue={t ? JSON.stringify(t.boxes, null, 1) : EXAMPLE} style={{ fontFamily: "ui-monospace, monospace", fontSize: 12 }} />
         </label>
-        <div><button className="btn primary">{t ? "Save" : "Add template"}</button></div>
+        <div><Submit className="btn primary">{t ? "Save" : "Add template"}</Submit></div>
       </div>
     </form>
   );

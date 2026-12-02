@@ -43,3 +43,8 @@ test("firstAt places the first pin exactly, the rest after it", () => {
   assert.equal(out[0].at.toISOString(), firstAt.toISOString());
   assert.equal(localDate(out[1].at, tz), "2026-12-08");
 });
+
+test("skips boards with a daily cap of 0", () => {
+  const out = plan({ ...base, boards: [{ id: "off", dailyCap: 0 }, { id: "on", dailyCap: 1 }], pins: pins.slice(0, 1), existing: [] });
+  assert.deepEqual(out.map((p) => p.boardId), ["on"]);
+});

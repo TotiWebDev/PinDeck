@@ -1,7 +1,8 @@
 import { getSettings } from "@/lib/db.ts";
+import { Submit } from "@/components/Submit.tsx";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
-import { saveSettings } from "@/app/actions.ts";
+import { saveSettings, syncPinterestBoards } from "@/app/actions.ts";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -15,7 +16,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         {s.pinterest_username
           ? <span>Connected as <strong>@{s.pinterest_username}</strong>{s.pinterest_token_expires_at ? ` · token renews automatically (current one valid until ${fmt(s.pinterest_token_expires_at, s.tz)})` : ""}.</span>
           : <span className="muted">Not connected.</span>}
-        <div><a className="btn primary" href="/api/pinterest/connect">{s.pinterest_username ? "Reconnect" : "Connect Pinterest"}</a></div>
+        {process.env.PINTEREST_ACCESS_TOKEN
+          ? <form action={syncPinterestBoards} className="row"><Submit pending="Checking…" className="btn primary">Check connection</Submit><span className="small muted">Using the token saved in Vercel (PINTEREST_ACCESS_TOKEN). This also syncs your boards.</span></form>
+          : <div><a className="btn primary" href="/api/pinterest/connect">{s.pinterest_username ? "Reconnect" : "Connect Pinterest"}</a></div>}
         <span className="small muted">Publishing to {process.env.PINTEREST_API_BASE?.includes("sandbox") ? "the Pinterest sandbox (Trial access: pins are visible only to you)" : "Pinterest"}.</span>
       </section>
       <form action={saveSettings} className="card pad stack">
@@ -32,7 +35,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <label className="row"><input type="checkbox" name="autopilot" defaultChecked={s.autopilot} />Autopilot: when a new WordPress post is published, make its pins and schedule them without asking</label>
         <h2 style={{ fontSize: 16, marginTop: 8 }}>Writing voice for Gemini</h2>
         <label className="field">Tone, language and words to avoid<textarea name="voice" rows={3} maxLength={1000} defaultValue={s.voice} /></label>
-        <div><button className="btn primary">Save settings</button></div>
+        <div><Submit className="btn primary">Save settings</Submit></div>
       </form>
       <section className="card pad stack" style={{ gap: 6 }} aria-label="Connections">
         <h2 style={{ fontSize: 16 }}>Connections</h2>

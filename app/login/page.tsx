@@ -1,4 +1,5 @@
 import { Mark } from "@/components/Mark.tsx";
+import { Submit } from "@/components/Submit.tsx";
 import { login } from "@/app/actions.ts";
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -10,7 +11,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <h1 style={{ fontSize: 24 }}>Log in</h1>
         {sp.error ? <p role="alert" className="notice" style={{ margin: 0 }}>Wrong password.</p> : null}
         <label className="field">Password<input type="password" name="password" required autoFocus autoComplete="current-password" /></label>
-        <button className="btn primary">Log in</button>
+        <Submit className="btn primary">Log in</Submit>
       </form>
     </main>
   );

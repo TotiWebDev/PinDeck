@@ -1,7 +1,8 @@
 import { db, getSettings, must, type Board } from "@/lib/db.ts";
+import { Submit } from "@/components/Submit.tsx";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
-import { syncPinterestBoards, updateBoard } from "@/app/actions.ts";
+import { addBoard, syncPinterestBoards, updateBoard } from "@/app/actions.ts";
 
 export default async function Boards({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -19,7 +20,13 @@ export default async function Boards({ searchParams }: { searchParams: Promise<{
           <h1>Boards</h1>
           <span className="muted">{boards.length} boards · {boards.filter((b) => b.active).length} receiving pins · posts go first to boards that list their WordPress category</span>
         </div>
-        <form action={syncPinterestBoards}><button className="btn primary">Sync boards from Pinterest</button></form>
+        <div className="row">
+          <form action={addBoard} className="row">
+            <input name="name" aria-label="New board name" placeholder="New board name" maxLength={50} required />
+            <Submit pending="Creating…" className="btn">Create board</Submit>
+          </form>
+          <form action={syncPinterestBoards}><Submit pending="Syncing…" className="btn primary">Sync boards from Pinterest</Submit></form>
+        </div>
       </div>
       <Flash sp={sp} />
       {cats.length ? <p className="small muted" style={{ margin: 0 }}>Your WordPress categories: {cats.join(", ")}</p> : null}
@@ -34,7 +41,7 @@ export default async function Boards({ searchParams }: { searchParams: Promise<{
                 <tr key={b.id} style={{ color: b.active ? undefined : "var(--muted)" }}>
                   <td><strong style={{ fontWeight: 500 }}>{b.name}</strong><form id={f} action={updateBoard}><input type="hidden" name="board_id" value={b.id} /></form></td>
                   <td><input form={f} name="categories" aria-label={`Categories for ${b.name}`} defaultValue={b.categories.join(", ")} style={{ width: "100%", minWidth: 200 }} /></td>
-                  <td><input form={f} name="daily_cap" type="number" min={0} max={20} aria-label={`Max pins a day on ${b.name}`} defaultValue={b.daily_cap} style={{ width: 64 }} /></td>
+                  <td><input form={f} name="daily_cap" type="number" min={1} max={20} aria-label={`Max pins a day on ${b.name}`} defaultValue={b.daily_cap} style={{ width: 64 }} /></td>
                   <td><select form={f} name="priority" aria-label={`Priority of ${b.name}`} defaultValue={b.priority}><option value={3}>High</option><option value={2}>Normal</option><option value={1}>Low</option></select></td>
                   <td className="num">{upcoming.filter((u) => u.board_id === b.id).length}</td>
                   <td className="muted" style={{ whiteSpace: "nowrap" }}>{lastPin ? fmt(lastPin, s.tz, { day: "numeric", month: "short" }) : "—"}</td>

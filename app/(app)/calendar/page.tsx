@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Submit } from "@/components/Submit.tsx";
+import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
@@ -61,7 +63,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                   <div className="pins">
                     {items.map((r) => (
                       <Link key={r.id} className={`p ${r.status}`} href={`${back}&edit=${r.id}`} title={`${fmt(r.publish_at, s.tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} · ${r.boards.name} · ${r.pins.title} (${r.status})`}>
-                        <img className="thumb" src={`/api/pins/${r.pins.id}/image?v=${Date.parse(r.pins.updated_at)}`} alt={`${r.pins.title}, ${r.status}`} />
+                        <img className="thumb" src={pinImagePath(r.pins)} alt={`${r.pins.title}, ${r.status}`} />
                       </Link>
                     ))}
                   </div>
@@ -74,7 +76,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           {editing ? (
             <form action={reschedule} className="card pad stack">
               <input type="hidden" name="schedule_id" value={editing.id} /><input type="hidden" name="back" value={back} />
-              <img src={`/api/pins/${editing.pins.id}/image?v=${Date.parse(editing.pins.updated_at)}`} alt="" style={{ width: 160, aspectRatio: "2/3", borderRadius: 8 }} />
+              <img src={pinImagePath(editing.pins)} alt="" style={{ width: 160, aspectRatio: "2/3", borderRadius: 8 }} />
               <strong>{editing.pins.title}</strong>
               <span><span className={`tag ${editing.status}`}>{editing.status}</span> {fmt(editing.publish_at, s.tz)}</span>
               {editing.status === "scheduled" || editing.status === "failed" ? (
@@ -87,8 +89,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                     <select name="board_id" defaultValue={editing.board_id}>{boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
                   </label>
                   <div className="row">
-                    <button className="btn primary">Move</button>
-                    <button className="btn ghost" formAction={unschedule}>Remove</button>
+                    <Submit className="btn primary">Move</Submit>
+                    <Submit className="btn ghost" formAction={unschedule}>Remove</Submit>
                     <Link className="btn ghost" href={`/studio/${editing.pins.post_id}`}>Edit pin</Link>
                   </div>
                 </>

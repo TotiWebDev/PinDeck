@@ -23,7 +23,7 @@ Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini
 
 ## Setup
 
-1. **Database.** In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`. It creates the tables and the public `templates` storage bucket. If the project already has tables called `settings`, `boards`, `posts`, `pins`, `templates` or `schedules` (for example from an earlier app), use a fresh project instead.
+1. **Database.** In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_grant_service_role.sql`. It creates the tables and the public `templates` storage bucket. If the project already has tables called `settings`, `boards`, `posts`, `pins`, `templates` or `schedules` (for example from an earlier app), use a fresh project instead.
 2. **Environment.** Copy `.env.example` to `.env.local` and fill it in. The Supabase service role key is under Project Settings → API.
 3. **Run locally.**
    ```bash
@@ -38,6 +38,7 @@ Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini
    - Redirect URI: `https://YOUR-APP/api/pinterest/callback`
    - Website: `https://YOUR-APP/about`, privacy policy: `https://YOUR-APP/privacy`
    - While on Trial access, set `PINTEREST_API_BASE=https://api-sandbox.pinterest.com/v5`. Sandbox pins are visible only to you.
+   - Quickest test: paste the sandbox token from your app page into `PINTEREST_ACCESS_TOKEN` (no Connect needed). Sandbox has its own empty boards: create some on the Boards page.
    - Then Settings → Connect Pinterest → Boards: map WordPress categories to boards.
 7. **Templates.** Add your Canva designs under Templates; the steps are on that page.
 

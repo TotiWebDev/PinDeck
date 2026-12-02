@@ -35,6 +35,8 @@ export const exchangeCode = (code: string) =>
   tokenRequest({ grant_type: "authorization_code", code, redirect_uri: redirectUri() });
 
 async function token(): Promise<string> {
+  // A token pasted from the developer portal (e.g. the 30-day sandbox token) wins over the OAuth one
+  if (process.env.PINTEREST_ACCESS_TOKEN) return process.env.PINTEREST_ACCESS_TOKEN;
   const s = await getSettings();
   if (!s.pinterest_access_token) throw new Error("Pinterest is not connected (Settings → Connect Pinterest).");
   const expires = s.pinterest_token_expires_at ? Date.parse(s.pinterest_token_expires_at) : 0;
@@ -77,6 +79,9 @@ export async function syncBoards(): Promise<number> {
   }
   return all.length;
 }
+
+export const createBoard = (name: string) =>
+  api<{ id: string }>("/boards", { method: "POST", body: JSON.stringify({ name, privacy: "PUBLIC" }) });
 
 export async function createPin(p: { boardId: string; title: string; description: string; link: string; altText: string; imageUrl: string }) {
   return api<{ id: string }>("/pins", {
