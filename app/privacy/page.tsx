@@ -11,7 +11,7 @@ export default function Privacy() {
     <main className="main" style={{ maxWidth: 760, margin: "0 auto" }}>
       <span className="brand"><Mark />Boardcast</span>
       <h1>Privacy policy</h1>
-      <p className="muted">Last updated 2 December 2026</p>
+      <p className="muted">Last updated 3 December 2026</p>
 
       <h2>Who this covers</h2>
       <p>Boardcast is a private, single-user tool. It is run by the owner of {blog ? <a href={blog}>{blog.replace(/^https?:\/\//, "")}</a> : "the connected blog"} to publish pins for their own articles on their own Pinterest account. Nobody else can sign up or log in, and it collects no data from visitors or other Pinterest users.</p>
@@ -38,7 +38,7 @@ export default function Privacy() {
       <p>The app is password-protected. Pinterest tokens are kept on the server only and are never shown in the browser. All connections use HTTPS.</p>
 
       <h2>Keeping and deleting data</h2>
-      <p>Data is kept while the owner uses the app. Access can be revoked at any time in Pinterest under Settings → Security and logins → Apps, which stops the app from reaching the account. On request, all stored data is deleted within 30 days.</p>
+      <p>Data is kept while the owner uses the app. In Settings, “Disconnect and delete Pinterest data” immediately deletes the access token, username, boards, schedule and publishing history. Access can also be revoked at any time in Pinterest under Settings → Security and logins → Apps, which stops the app from reaching the account. On request, all other stored data is deleted within 30 days.</p>
 
       <h2>Contact</h2>
       <p>For questions or deletion requests, use the contact page of {blog ? <a href={blog}>{blog.replace(/^https?:\/\//, "")}</a> : "the blog"}.</p>

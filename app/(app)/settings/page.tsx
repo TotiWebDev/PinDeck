@@ -2,7 +2,7 @@ import { getSettings } from "@/lib/db.ts";
 import { Submit } from "@/components/Submit.tsx";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
-import { saveSettings, syncPinterestBoards } from "@/app/actions.ts";
+import { disconnectPinterest, saveSettings, syncPinterestBoards } from "@/app/actions.ts";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -19,6 +19,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         {process.env.PINTEREST_ACCESS_TOKEN
           ? <form action={syncPinterestBoards} className="row"><Submit pending="Checking…" className="btn primary">Check connection</Submit><span className="small muted">Using the token saved in Vercel (PINTEREST_ACCESS_TOKEN). This also syncs your boards.</span></form>
           : <div><a className="btn primary" href="/api/pinterest/connect">{s.pinterest_username ? "Reconnect" : "Connect Pinterest"}</a></div>}
+        {s.pinterest_username ? (
+          <form action={disconnectPinterest} className="row">
+            <Submit pending="Disconnecting…" className="btn ghost">Disconnect and delete Pinterest data</Submit>
+            <span className="small muted">Deletes the token, your boards, all scheduled pins and the publishing history from Boardcast. Your drafted pins stay.</span>
+          </form>
+        ) : null}
         <span className="small muted">Publishing to {process.env.PINTEREST_API_BASE?.includes("sandbox") ? "the Pinterest sandbox (Trial access: pins are visible only to you)" : "Pinterest"}.</span>
       </section>
       <form action={saveSettings} className="card pad stack">
@@ -32,7 +38,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <label className="field">Days between pins of one post<input name="min_gap_days" type="number" min={0} max={60} defaultValue={s.min_gap_days} /></label>
           <label className="field">Pins per post<input name="pins_per_post" type="number" min={1} max={10} defaultValue={s.pins_per_post} /></label>
         </div>
-        <label className="row"><input type="checkbox" name="autopilot" defaultChecked={s.autopilot} />Autopilot: when a new WordPress post is published, make its pins and schedule them without asking</label>
+        <label className="row"><input type="checkbox" name="autopilot" defaultChecked={s.autopilot} />Auto-draft: when a new WordPress post is published, draft its pins for me to review. Nothing is published until I schedule it.</label>
         <h2 style={{ fontSize: 16, marginTop: 8 }}>Writing voice for Gemini</h2>
         <label className="field">Tone, language and words to avoid<textarea name="voice" rows={3} maxLength={1000} defaultValue={s.voice} /></label>
         <div><Submit className="btn primary">Save settings</Submit></div>

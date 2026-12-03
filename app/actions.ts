@@ -41,12 +41,23 @@ export async function logout() {
 export async function syncWordPress() {
   await run("/posts", async () => {
     const r = await importPosts();
-    return `${r.imported} new posts imported.${r.autopiloted.length ? ` Autopilot made pins for ${r.autopiloted.length}.` : ""}`;
+    return `${r.imported} new posts imported.${r.autopiloted.length ? ` Pins drafted for ${r.autopiloted.length}; review and schedule them in Studio.` : ""}`;
   });
 }
 
 export async function syncPinterestBoards() {
   await run("/boards", async () => { await fetchUsername(); return `${await syncBoards()} boards synced from Pinterest.`; });
+}
+
+/** Deletes everything stored from Pinterest: tokens, username, boards, and (by cascade) every schedule and the publishing history. Drafted pins stay. */
+export async function disconnectPinterest() {
+  await run("/settings", async () => {
+    must(await db.from("settings").update({
+      pinterest_access_token: null, pinterest_refresh_token: null, pinterest_token_expires_at: null, pinterest_username: null,
+    }).eq("id", 1));
+    must(await db.from("boards").delete().not("id", "is", null));
+    return "Pinterest disconnected and its stored data deleted. Also remove Boardcast under Pinterest → Settings → Security and logins → Apps.";
+  });
 }
 
 export async function addBoard(form: FormData) {

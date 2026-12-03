@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Nav />
         {s.autopilot ? (
           <div className="small" style={{ marginTop: "auto", background: "var(--accent-soft)", color: "var(--accent-ink)", borderRadius: 8, padding: 12 }}>
-            <strong>Autopilot on</strong><br />New posts become {s.pins_per_post} pins each, spread automatically.
+            <strong>Auto-draft on</strong><br />New posts get {s.pins_per_post} draft pins each, waiting for your review.
           </div>
         ) : null}
       </aside>

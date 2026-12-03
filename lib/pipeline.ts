@@ -96,7 +96,7 @@ export async function publishDue(limit = 10) {
   return { ok, failed };
 }
 
-/** Imports new WordPress posts; with autopilot on, makes and schedules their pins. Used by the Sync button and the cron. */
+/** Imports new WordPress posts; with autopilot on, drafts their pins. Used by the Sync button and the cron. */
 export async function importPosts() {
   const s = await getSettings();
   const started = new Date().toISOString();
@@ -104,11 +104,11 @@ export async function importPosts() {
   must(await db.from("settings").update({ wp_last_sync: started }).eq("id", 1));
   const autopiloted: string[] = [], errors: string[] = [];
   // First sync imports the back catalogue; autopilot only acts on posts published after that.
+  // Drafts only: Pinterest's developer guidelines require the user to choose each pin that gets published.
   if (s.autopilot && s.wp_last_sync) {
     for (const post of fresh) {
       try {
-        const pins = await makePins(post.id);
-        await schedulePins(pins.map((p) => p.id), "auto");
+        await makePins(post.id);
         autopiloted.push(post.title);
       } catch (e) { errors.push(`${post.title}: ${e instanceof Error ? e.message : e}`); }
     }

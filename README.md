@@ -12,7 +12,7 @@ WordPress post ─▶ Gemini writes N pin variations ─▶ rendered on your tem
       ─▶ spread over your daily time slots ─▶ published by the cron ─▶ logged in History
 ```
 
-- **Autopilot** (Settings): new WordPress posts are found within 5 minutes, and their pins are made and scheduled automatically.
+- **Auto-draft** (Settings): new WordPress posts are found within 5 minutes and their pins are drafted. You review them in Studio and tick each pin to schedule; nothing is published without that step (Pinterest's developer guidelines require the user to choose each pin).
 - **Manual**: Posts → Make pins → Studio (edit, re-render, rewrite) → Schedule: spread automatically, at a time you pick, or now.
 - **Rules** the scheduler always follows: a daily cap, a per-board daily cap, one pin per time slot, pins of the same post N days apart, and never the same post twice on one board.
 - **Failures** are retried 3 times (15 and 30 min apart). After that they show on Today and in History with Pinterest's error and a Retry button.
@@ -48,8 +48,10 @@ Pinterest reviews each app by hand. The common reasons for rejection are:
 
 - The app name uses "Pin" or "Pinterest", or the logo uses Pinterest's marks.
 - There's no live website or privacy policy. This app has `/about` and `/privacy`; deploy it before you apply.
+- The app publishes pins the user didn't pick. Pinterest requires the end user to choose each pin that is scheduled, so auto-draft only drafts; publishing always starts from Studio.
+- There's no way to disconnect. Settings → "Disconnect and delete Pinterest data" removes the token, boards and history.
 - The use case is unclear. Describe it as: *"Private tool for one blogger: creates and schedules pins linking to my own WordPress articles on my own account."*
-- The demo video doesn't show the full flow. Record it in Trial or sandbox mode: log in, connect Pinterest (show the OAuth consent screen), pick a post, show the generated pin, schedule it, then show it created in the sandbox and listed in History.
+- The demo video doesn't show the full flow. Record it in Trial or sandbox mode: log in, connect Pinterest (show the OAuth consent screen), pick a post, show the generated pins, edit one and tick the ones to schedule, schedule them, then show it created in the sandbox and listed in History, and finish with Disconnect.
 
 ## Tests
 
