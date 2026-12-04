@@ -15,7 +15,7 @@ export type Settings = {
 export type Board = { id: string; pinterest_id: string; name: string; description: string; active: boolean; priority: number; daily_cap: number; categories: string[] };
 export type Box = { kind: "image" | "headline" | "subline" | "url"; x: number; y: number; w: number; h: number; size?: number; min?: number; color?: string; align?: "left" | "center" | "right"; weight?: 400 | 700 };
 export type Template = { id: string; name: string; background_url: string | null; font_url: string | null; boxes: Box[]; active: boolean };
-export type Post = { id: string; wp_id: number; url: string; title: string; excerpt: string; content_text: string; image_url: string | null; categories: string[]; board_ids: string[]; published_at: string | null };
+export type Post = { id: string; wp_id: number | null; images: string[]; url: string; title: string; excerpt: string; content_text: string; image_url: string | null; categories: string[]; board_ids: string[]; published_at: string | null };
 export type Pin = { id: string; post_id: string; template_id: string | null; image_url: string | null; headline: string; subline: string; title: string; description: string; alt_text: string; updated_at: string };
 export type Schedule = { id: string; pin_id: string; board_id: string; publish_at: string; status: "scheduled" | "publishing" | "published" | "failed"; attempts: number; pinterest_pin_id: string | null; error: string | null; published_at: string | null };
 

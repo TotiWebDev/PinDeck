@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { checkLogin, COOKIE, isValidSession, sessionToken } from "@/lib/auth.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
-import { importPosts, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
+import { importPosts, importUrls, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
 import { createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 
@@ -57,7 +57,7 @@ export async function disconnectPinterest() {
       pinterest_access_token: null, pinterest_refresh_token: null, pinterest_token_expires_at: null, pinterest_username: null,
     }).eq("id", 1));
     must(await db.from("boards").delete().not("id", "is", null));
-    return "Pinterest disconnected and its stored data deleted. Also remove Boardcast under Pinterest → Settings → Security and logins → Apps.";
+    return "Pinterest disconnected and its stored data deleted. Also remove Boardcast Studio under Pinterest → Settings → Security and logins → Apps.";
   });
 }
 
@@ -81,21 +81,42 @@ export async function createPinsForPost(form: FormData) {
   redirect(`/studio/${postId}${failed ? `?error=${encodeURIComponent(failed)}` : ""}`);
 }
 
+/** Step 1 of Create pins: article URLs become posts with their photos; optionally Gemini drafts their pins. */
+export async function createFromUrls(form: FormData) {
+  await guard();
+  const urls = [...new Set(str(form, "urls", 40000).split(/\s+/).filter((u) => /^https?:\/\//i.test(u)))];
+  if (!urls.length) redirect("/create?error=" + encodeURIComponent("Paste at least one link that starts with https://"));
+  if (urls.length > 20) redirect("/create?error=" + encodeURIComponent(`${urls.length} links: add up to 20 at a time.`));
+  const { ids, errors } = await importUrls(urls);
+  if (form.get("draft") === "on" && ids.length) {
+    const pinned = new Set(must(await db.from("pins").select("post_id").in("post_id", ids)).map((p) => p.post_id));
+    const count = int(form, "count", 1, 10);
+    for (const id of ids.filter((id) => !pinned.has(id))) {
+      try { await makePins(id, count); } catch (e) { errors.push(`Pins for a post: ${e instanceof Error ? e.message : e}`); break; } // a Gemini error usually repeats
+    }
+  }
+  revalidatePath("/", "layout");
+  const err = errors.length ? `&error=${encodeURIComponent(errors.slice(0, 3).join(" · ") + (errors.length > 3 ? ` (+${errors.length - 3} more)` : ""))}` : "";
+  if (ids.length === 1 && !errors.length) redirect(`/studio/${ids[0]}`);
+  redirect(ids.length ? `/posts?filter=review&ok=${encodeURIComponent(`${ids.length} pages added. Open each one to pick its photo and check its pins.`)}${err}` : `/create?${err.slice(1)}`);
+}
+
 export async function addVariation(form: FormData) {
   const postId = str(form, "post_id", 64);
   await run(`/studio/${postId}`, async () => { await makePins(postId, 1); return "Variation added."; });
 }
 
 export async function regenerate(form: FormData) {
-  await run(`/studio/${str(form, "post_id", 64)}`, async () => { await regeneratePin(str(form, "pin_id", 64)); return "New copy written."; });
+  await run(`/studio/${str(form, "post_id", 64)}?pin=${str(form, "pin_id", 64)}`, async () => { await regeneratePin(str(form, "pin_id", 64)); return "New copy written."; });
 }
 
 export async function savePin(form: FormData) {
-  await run(`/studio/${str(form, "post_id", 64)}`, async () => {
+  await run(`/studio/${str(form, "post_id", 64)}?pin=${str(form, "pin_id", 64)}`, async () => {
+    const photo = await upload(form.get("photo"), "photos", /\.(png|jpe?g)$/i); // the pin renderer reads PNG and JPEG
     must(await db.from("pins").update({
       headline: str(form, "headline", 80), subline: str(form, "subline", 100), title: str(form, "title", 100),
       description: str(form, "description", 500), alt_text: str(form, "alt_text", 500),
-      template_id: str(form, "template_id", 64) || null, image_url: str(form, "image_url", 1000) || null,
+      template_id: str(form, "template_id", 64) || null, image_url: photo ?? (str(form, "image_url", 1000) || null),
       updated_at: new Date().toISOString(),
     }).eq("id", str(form, "pin_id", 64)));
   });
@@ -109,13 +130,14 @@ export async function deletePin(form: FormData) {
 }
 
 export async function schedule(form: FormData) {
-  await run(`/studio/${str(form, "post_id", 64)}`, async () => {
+  await run(`/studio/${str(form, "post_id", 64)}?step=schedule`, async () => {
     const s = await getSettings();
     const mode = (["auto", "at", "now"].includes(str(form, "mode")) ? str(form, "mode") : "auto") as "auto" | "at" | "now";
     const at = mode === "at" ? zonedToUtc(str(form, "date", 10), str(form, "time", 5), s.tz) : undefined;
     if (at && (isNaN(at.getTime()) || at < new Date())) throw new Error("Pick a date and time in the future.");
     const pinIds = form.getAll("pin_ids").map(String);
     if (!pinIds.length) throw new Error("Tick at least one pin.");
+    if (form.get("confirm_rights") !== "on" || form.get("confirm_link") !== "on") throw new Error("Confirm both checks before adding pins to the schedule.");
     const r = await schedulePins(pinIds, mode, at, form.getAll("board_ids").map(String));
     if (mode === "now") await publishDue();
     return `${r.placed} pins scheduled.${r.unplaced ? ` ${r.unplaced} could not be placed (no unused board or no free slot in 90 days).` : ""}`;

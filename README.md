@@ -1,8 +1,8 @@
-# Boardcast
+# Boardcast Studio
 
-Turns WordPress blog posts into branded Pinterest pins: Gemini writes the copy, your Canva templates supply the design, and the app spreads the pins across your boards on a calendar and publishes them on time.
+Turns WordPress blog posts, or any article you paste the link of, into branded Pinterest pins: Gemini writes the copy, your Canva templates supply the design, and the app spreads the pins across your boards on a calendar and publishes them on time.
 
-The repo is called PinDeck, but the app is named **Boardcast**. Pinterest's brand guidelines don't allow "Pin" or "Pinterest" in an app's name, so the name you register with Pinterest must not use them either.
+The repo is called PinDeck, but the app is named **Boardcast Studio**. Pinterest's brand guidelines don't allow "Pin" or "Pinterest" in an app's name, so the name you register with Pinterest must not use them either.
 
 ## How it works
 
@@ -13,7 +13,7 @@ WordPress post ─▶ Gemini writes N pin variations ─▶ rendered on your tem
 ```
 
 - **Auto-draft** (Settings): new WordPress posts are found within 5 minutes and their pins are drafted. You review them in Studio and tick each pin to schedule; nothing is published without that step (Pinterest's developer guidelines require the user to choose each pin).
-- **Manual**: Posts → Make pins → Studio (edit, re-render, rewrite) → Schedule: spread automatically, at a time you pick, or now.
+- **Create pins** (sidebar button), in four steps: 1. add articles, by pasting up to 20 links or picking a blog post (each page's title, text and every photo in it are read); 2. in the pin editor, pick each pin's photo from the article (or upload one) and check the words, with a live preview; 3. choose boards (suggested ones are marked) and when; 4. tick the two publishing confirmations and add the pins to the schedule.
 - **Rules** the scheduler always follows: a daily cap, a per-board daily cap, one pin per time slot, pins of the same post N days apart, and never the same post twice on one board.
 - **Failures** are retried 3 times (15 and 30 min apart). After that they show on Today and in History with Pinterest's error and a Retry button.
 
@@ -23,7 +23,7 @@ Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini
 
 ## Setup
 
-1. **Database.** In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_grant_service_role.sql`. It creates the tables and the public `templates` storage bucket. If the project already has tables called `settings`, `boards`, `posts`, `pins`, `templates` or `schedules` (for example from an earlier app), use a fresh project instead.
+1. **Database.** In the Supabase SQL editor, run the files in `supabase/migrations/` in order (`0001_init.sql`, `0002_grant_service_role.sql`, `0003_drop_publish_log.sql`, `0004_posts_from_urls.sql`). It creates the tables and the public `templates` storage bucket. If the project already has tables called `settings`, `boards`, `posts`, `pins`, `templates` or `schedules` (for example from an earlier app), use a fresh project instead.
 2. **Environment.** Copy `.env.example` to `.env.local` and fill it in. The Supabase service role key is under Project Settings → API.
 3. **Run locally.**
    ```bash
@@ -36,7 +36,7 @@ Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini
 5. **Cron.** Edit and run `supabase/cron.sql`. It calls `/api/cron/tick` every 5 minutes.
 6. **Pinterest app.** Create the app at developers.pinterest.com:
    - Redirect URI: `https://YOUR-APP/api/pinterest/callback`, exactly as `APP_URL` spells it (same `https`, same `www` or not, no trailing slash). Pinterest refuses a redirect URI that redirects anywhere else, and Vercel redirects between the `www` and bare domain.
-   - App name: at least 3 Latin letters or digits, and no "Pinterest" ("Boardcast" is fine).
+   - App name: at least 3 Latin letters or digits, and no "Pinterest" ("Boardcast Studio" is fine).
    - Website: `https://YOUR-APP/about`, privacy policy: `https://YOUR-APP/privacy`
    - While on Trial access, set `PINTEREST_API_BASE=https://api-sandbox.pinterest.com/v5`. Sandbox pins are visible only to you.
    - Quickest test: paste the sandbox token from your app page into `PINTEREST_ACCESS_TOKEN` (no Connect needed). Sandbox has its own empty boards: create some on the Boards page.

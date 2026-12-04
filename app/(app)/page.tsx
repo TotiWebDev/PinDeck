@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { Submit } from "@/components/Submit.tsx";
+import { Flash } from "@/components/Flash.tsx";
+import { Icon, type IconName } from "@/components/Icon.tsx";
 import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
-import { Flash } from "@/components/Flash.tsx";
 import { createPinsForPost, retry } from "@/app/actions.ts";
 
-type Row = { id: string; publish_at: string; status: string; error: string | null; boards: { name: string }; pins: { id: string; title: string; updated_at: string; posts: { id: string; title: string } } };
-const SEL = "id, publish_at, status, error, boards(name), pins(id, title, updated_at, posts(id, title))";
+type Row = { id: string; publish_at: string; status: string; error: string | null; boards: { name: string }; pins: { id: string; title: string; headline: string; updated_at: string; posts: { id: string; title: string } } };
+const SEL = "id, publish_at, status, error, boards(name), pins(id, title, headline, updated_at, posts(id, title))";
+type Draft = { id: string; updated_at: string; headline: string; posts: { id: string; title: string }; schedules: { status: string }[] };
 
 export default async function Today({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -17,80 +19,126 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const dayEnd = zonedToUtc(addDays(today, 1), "00:00", s.tz).toISOString();
   const weekEnd = zonedToUtc(addDays(today, 7), "00:00", s.tz).toISOString();
 
-  const [todayRows, failed, week, publishedWeek, posts, pinnedPosts, latest] = await Promise.all([
+  const [todayRows, failed, week, publishedWeek, pinsRes, latest] = await Promise.all([
     db.from("schedules").select(SEL).gte("publish_at", dayStart).lt("publish_at", dayEnd).order("publish_at"),
     db.from("schedules").select(SEL).eq("status", "failed").order("publish_at", { ascending: false }).limit(5),
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "scheduled").lt("publish_at", weekEnd),
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "published").gte("published_at", zonedToUtc(addDays(today, -7), "00:00", s.tz).toISOString()),
-    db.from("posts").select("id", { count: "exact", head: true }),
-    db.from("pins").select("post_id"),
-    db.from("posts").select("id, title, published_at").order("published_at", { ascending: false }).limit(1),
+    db.from("pins").select("id, updated_at, headline, posts(id, title), schedules(status)").order("created_at", { ascending: false }),
+    db.from("posts").select("id, title, image_url, published_at, pins(id)").order("published_at", { ascending: false }).limit(1),
   ]);
   const rows = must(todayRows) as unknown as Row[];
   const fails = must(failed) as unknown as Row[];
-  const neverPinned = (posts.count ?? 0) - new Set((pinnedPosts.data ?? []).map((p) => p.post_id)).size;
-  const newest = latest.data?.[0];
-  const newestHasPins = newest && (pinnedPosts.data ?? []).some((p) => p.post_id === newest.id);
+  const drafts = (must(pinsRes) as unknown as Draft[]).filter((p) => !p.schedules.some((x) => x.status !== "failed"));
+  const byPost = new Map<string, { title: string; pins: Draft[] }>();
+  for (const d of drafts) byPost.set(d.posts.id, { title: d.posts.title, pins: [...(byPost.get(d.posts.id)?.pins ?? []), d] });
+  const newest = (latest.data?.[0] ?? null) as { id: string; title: string; image_url: string | null; published_at: string | null; pins: { id: string }[] } | null;
+
+  const kpis: [string, number, string, string, IconName, string][] = [
+    ["Scheduled", week.count ?? 0, `next 7 days · aim ${s.daily_cap * 7}`, "/calendar", "calendar", "scheduled"],
+    ["To review", drafts.length, `pins from ${byPost.size} ${byPost.size === 1 ? "article" : "articles"}`, "/posts?filter=review", "posts", "draft"],
+    ["Published", publishedWeek.count ?? 0, "last 7 days", "/history?f=published", "check", "published"],
+    ["Failed", fails.length, fails.length ? "need you" : "all good", "/history?f=failed", "alert", fails.length ? "failed" : ""],
+  ];
 
   return (
     <>
       <div className="head">
-        <div className="stack" style={{ gap: 4 }}>
+        <div>
           <h1>Today</h1>
-          <span className="muted">{fmt(new Date(), s.tz, { weekday: "long", day: "numeric", month: "long" })} · {rows.length} pins going out · times in {s.tz}</span>
+          <p className="sub">{fmt(new Date(), s.tz, { weekday: "long", day: "numeric", month: "long" })} · {rows.length} {rows.length === 1 ? "pin goes" : "pins go"} out today</p>
         </div>
-        <Link className="btn primary" href="/posts">New pins from a post</Link>
       </div>
       <Flash sp={sp} />
 
-      {newest && !newestHasPins ? (
-        <section className="card pad row" aria-label="Newest post">
-          <div className="grow stack" style={{ gap: 4 }}>
-            <span className="small muted">Newest on WordPress · {newest.published_at ? fmt(newest.published_at, s.tz) : ""}</span>
-            <strong style={{ fontSize: 18 }}>{newest.title}</strong>
-            <span>No pins yet.</span>
+      <section className="kpis" aria-label="At a glance">
+        {kpis.map(([label, v, note, href, icon, cls]) => (
+          <Link key={label} href={href} className={`kpi ${cls}`}>
+            <span className="label">{label}</span>
+            <span className="v">{v}</span>
+            <span className="n">{note}</span>
+            <span className="mark"><Icon name={icon} size={16} /></span>
+          </Link>
+        ))}
+      </section>
+
+      {newest && !newest.pins.length ? (
+        <section className="card pad row" aria-label="Newest post" style={{ flexWrap: "nowrap" }}>
+          {newest.image_url ? <img src={newest.image_url} alt="" width={72} height={72} style={{ objectFit: "cover", borderRadius: 16, flex: "none" }} /> : null}
+          <div className="grow">
+            <p className="label">New on your blog{newest.published_at ? ` · ${fmt(newest.published_at, s.tz, { day: "numeric", month: "short" })}` : ""}</p>
+            <strong style={{ fontSize: 17 }}>{newest.title}</strong>
+            <p className="small muted">No pins yet.</p>
           </div>
-          <form action={createPinsForPost}><input type="hidden" name="post_id" value={newest.id} /><Submit pending="Writing pins with Gemini…" className="btn accent">Make pins</Submit></form>
+          <form action={createPinsForPost}><input type="hidden" name="post_id" value={newest.id} /><Submit pending="Writing pins…" className="btn primary">Make pins</Submit></form>
         </section>
       ) : null}
 
-      <section className="card kpis" aria-label="This week">
-        <div><span className="muted">Scheduled, next 7 days</span><span className="v">{week.count ?? 0} pins</span><span className="small muted">target {s.daily_cap * 7}</span></div>
-        <div><span className="muted">Published, last 7 days</span><span className="v">{publishedWeek.count ?? 0} pins</span></div>
-        <div><span className="muted">Failed</span><span className="v" style={{ color: fails.length ? "var(--negative)" : undefined }}>{fails.length}</span></div>
-        <div><span className="muted">Posts never pinned</span><span className="v">{neverPinned}</span><span className="small muted">of {posts.count ?? 0} posts</span></div>
-      </section>
-
       <div className="split">
-        <section className="card">
-          <h2 style={{ padding: 16, borderBottom: "1px solid var(--rule)" }}>Going out today</h2>
-          {rows.length ? rows.map((r) => (
-            <div className="listrow" key={r.id}>
-              <span className="num" style={{ width: 48 }}>{fmt(r.publish_at, s.tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
-              <img className="thumb" src={pinImagePath(r.pins)} alt="" />
-              <div className="grow stack" style={{ gap: 2 }}>
-                <Link className="ellipsis" href={`/studio/${r.pins.posts.id}`}>{r.pins.title}</Link>
-                <span className="small muted">to {r.boards.name}</span>
-              </div>
-              <span className={`tag ${r.status}`}>{r.status}</span>
+        <div className="stack" style={{ gap: "var(--gap)" }}>
+          <section className="card pad" aria-labelledby="review-h">
+            <div className="card-head" style={{ marginBottom: 12 }}>
+              <h2 id="review-h">Waiting for your review</h2>
+              {byPost.size ? <Link className="btn sm ghost" href="/posts?filter=review">See all<Icon name="right" size={16} /></Link> : null}
             </div>
-          )) : <p className="muted" style={{ padding: 16, margin: 0 }}>Nothing scheduled today. <Link href="/calendar">Open the calendar</Link> to see the gaps.</p>}
-        </section>
+            {byPost.size ? (
+              <div className="list">
+                {[...byPost].slice(0, 4).map(([id, p]) => (
+                  <div key={id} className="listrow">
+                    <div className="row" style={{ gap: 6, flexWrap: "nowrap", flex: "none" }}>
+                      {p.pins.slice(0, 3).map((d) => <img key={d.id} className="thumb" src={pinImagePath(d)} alt="" />)}
+                    </div>
+                    <span className="grow"><strong>{p.title}</strong><br /><span className="small muted">{p.pins.length} {p.pins.length === 1 ? "pin" : "pins"} drafted, not scheduled</span></span>
+                    <Link className="btn sm" href={`/studio/${id}`}>Review</Link>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="muted">Nothing waiting. <Link href="/create">Create pins</Link> from an article.</p>}
+          </section>
+
+          <section className="card pad" aria-labelledby="today-h">
+            <div className="card-head" style={{ marginBottom: 12 }}>
+              <h2 id="today-h">Going out today</h2>
+              <Link className="btn sm ghost" href="/calendar">Calendar<Icon name="right" size={16} /></Link>
+            </div>
+            {rows.length ? (
+              <div className="list">
+                {rows.map((r) => (
+                  <div className="listrow" key={r.id}>
+                    <span className="time">{fmt(r.publish_at, s.tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
+                    <img className="thumb" src={pinImagePath(r.pins)} alt="" />
+                    <span className="grow"><Link href={`/studio/${r.pins.posts.id}`} style={{ color: "var(--text)", fontWeight: 600 }}>{r.pins.title}</Link><br /><span className="small muted">to {r.boards.name}</span></span>
+                    <span className={`tag ${r.status}`}>{r.status}</span>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="muted">Nothing scheduled today. <Link href="/calendar">Open the calendar</Link> to see the gaps.</p>}
+          </section>
+        </div>
+
         <aside className="stack">
-          <h2 style={{ fontSize: 16 }}>Needs you</h2>
-          {fails.length ? fails.map((r) => (
-            <div className="card pad row" key={r.id} style={{ alignItems: "flex-start" }}>
-              <img className="thumb" src={pinImagePath(r.pins)} alt="" />
-              <div className="grow stack" style={{ gap: 6 }}>
-                <strong>{r.pins.title}</strong>
-                <span className="small muted">to {r.boards.name}: {r.error}</span>
-                <div className="row">
-                  <Link className="btn" href={`/studio/${r.pins.posts.id}`}>Fix in Studio</Link>
-                  <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><Submit className="btn ghost">Retry</Submit></form>
+          <section className="card pad stack" aria-labelledby="needs-h" style={{ gap: 12 }}>
+            <h2 id="needs-h">Needs you</h2>
+            {fails.length ? fails.map((r) => (
+              <div className="box row" key={r.id} style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
+                <img className="thumb" src={pinImagePath(r.pins)} alt="" />
+                <div className="grow stack" style={{ gap: 6 }}>
+                  <strong>{r.pins.title}</strong>
+                  <span className="small" style={{ color: "var(--status-failed-ink)" }}>{r.boards.name}: {r.error}</span>
+                  <div className="row" style={{ gap: 6 }}>
+                    <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><Submit className="btn sm primary">Retry</Submit></form>
+                    <Link className="btn sm" href={`/studio/${r.pins.posts.id}`}>Edit pin</Link>
+                  </div>
                 </div>
               </div>
-            </div>
-          )) : <p className="muted" style={{ margin: 0 }}>Nothing failed.</p>}
+            )) : <p className="muted row" style={{ gap: 8 }}><span className="dot" />Nothing failed.</p>}
+          </section>
+          <section className="card pad stack" style={{ gap: 10 }} aria-labelledby="how-h">
+            <h2 id="how-h">From article to pin</h2>
+            {["Add an article: paste its link or pick a blog post.", "Pick each pin’s photo from the article and check the words.", "Choose boards and when they go out.", "Confirm, and they join the schedule."].map((t, i) => (
+              <p key={t} className="row small" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}><span className="chip accent" style={{ height: 24, minWidth: 24, justifyContent: "center", padding: 0 }}>{i + 1}</span>{t}</p>
+            ))}
+          </section>
         </aside>
       </div>
     </>

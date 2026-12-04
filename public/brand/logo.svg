@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Boardcast Studio</title>
+  <rect width="512" height="512" rx="116" fill="#b8336a"/>
+  <g transform="translate(-14 22)">
+  <!-- back pin, tilted -->
+  <g transform="rotate(-10 200 270)">
+    <rect x="118" y="150" width="164" height="246" rx="26" fill="#f3c6d8"/>
+  </g>
+  <!-- front pin: photo above, band below -->
+  <g transform="rotate(6 300 280)">
+    <rect x="214" y="140" width="176" height="264" rx="28" fill="#ffffff"/>
+    <path d="M214 168a28 28 0 0 1 28-28h120a28 28 0 0 1 28 28v100H214z" fill="#fcf0f5"/>
+    <circle cx="344" cy="190" r="20" fill="#d4618f"/>
+    <path d="M214 268l52-56 40 38 30-26 54 44z" fill="#6b1d3e"/>
+    <rect x="238" y="298" width="112" height="18" rx="9" fill="#6b1d3e"/>
+    <rect x="238" y="330" width="76" height="14" rx="7" fill="#d4618f"/>
+  </g>
+  </g>
+  <!-- the "cast": two arcs going out -->
+  <path d="M378 106a46 46 0 0 1 46 46" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round"/>
+  <path d="M378 66a86 86 0 0 1 86 86" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" opacity=".55"/>
+</svg>

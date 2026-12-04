@@ -5,6 +5,7 @@ import { createPin } from "./pinterest.ts";
 import { pinImageUrl } from "./pinimage.ts";
 import { nextAttempt } from "./retry.ts";
 import { syncPosts } from "./wordpress.ts";
+import { fetchPage } from "./extract.ts";
 
 const activeBoards = async () => must(await db.from("boards").select("*").eq("active", true)) as Board[];
 
@@ -20,6 +21,23 @@ export async function makePins(postId: string, count?: number): Promise<Pin[]> {
   return must(await db.from("pins").insert(copy.pins.map((c, i) => ({
     post_id: postId, template_id: templates.length ? templates[i % templates.length].id : null, ...c,
   }))).select("*")) as Pin[];
+}
+
+/** Adds article pages as posts, three fetches at a time; a URL already known is refreshed, not duplicated. */
+export async function importUrls(urls: string[]) {
+  const ids: string[] = [], errors: string[] = [];
+  for (let i = 0; i < urls.length; i += 3) {
+    await Promise.all(urls.slice(i, i + 3).map(async (u, j) => {
+      try {
+        const page = await fetchPage(u);
+        const known = must(await db.from("posts").select("id").eq("url", page.url).limit(1))[0];
+        ids[i + j] = known
+          ? (must(await db.from("posts").update({ images: page.images, image_url: page.image_url }).eq("id", known.id)), known.id)
+          : must(await db.from("posts").insert({ ...page, published_at: new Date().toISOString() }).select("id").single()).id;
+      } catch (e) { errors.push(`${u}: ${e instanceof Error ? e.message : e}`); }
+    }));
+  }
+  return { ids: ids.filter(Boolean), errors };
 }
 
 /** Rewrites the copy of one pin in place (Studio "Regenerate"). */

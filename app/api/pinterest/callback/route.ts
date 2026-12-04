@@ -6,7 +6,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const jar = await cookies();
   // Answer here instead of redirecting to /login, and never store a token for someone who isn't logged in
-  if (!(await isValidSession(jar.get(COOKIE)?.value))) return new Response("Log in to Boardcast, then connect Pinterest from Settings.", { status: 401 });
+  if (!(await isValidSession(jar.get(COOKIE)?.value))) return new Response("Log in to Boardcast Studio, then connect Pinterest from Settings.", { status: 401 });
   const expected = jar.get("pin_oauth_state")?.value;
   jar.delete("pin_oauth_state");
   const back = (q: string) => Response.redirect(`${process.env.APP_URL}/settings?${q}`);
