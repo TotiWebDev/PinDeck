@@ -13,7 +13,7 @@ WordPress post ─▶ Gemini writes N pin variations ─▶ rendered on your tem
 ```
 
 - **Auto-draft** (Settings): new WordPress posts are found within 5 minutes and their pins are drafted. You review them in Studio and tick each pin to schedule; nothing is published without that step (Pinterest's developer guidelines require the user to choose each pin).
-- **Create pins** (sidebar button), in four steps: 1. add articles, by pasting up to 20 links or picking a blog post (each page's title, text and every photo in it are read); 2. in the pin editor, pick each pin's photo from the article (or upload one) and check the words, with a live preview; 3. choose boards (suggested ones are marked) and when; 4. tick the two publishing confirmations and add the pins to the schedule.
+- **Create pins** (sidebar button), in four steps: 1. add articles, by pasting up to 20 links or picking a blog post (each page's title, text and every photo in it are read); 2. in the pin builder, drag, resize and restyle every part of the pin (text size, font, colours, shapes, photos from the article or your own upload) and check the words; 3. choose boards (suggested ones are marked) and when; 4. tick the two publishing confirmations and add the pins to the schedule.
 - **Rules** the scheduler always follows: a daily cap, a per-board daily cap, one pin per time slot, pins of the same post N days apart, and never the same post twice on one board.
 - **Failures** are retried 3 times (15 and 30 min apart). After that they show on Today and in History with Pinterest's error and a Retry button.
 
@@ -23,7 +23,7 @@ Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini
 
 ## Setup
 
-1. **Database.** In the Supabase SQL editor, run the files in `supabase/migrations/` in order (`0001_init.sql`, `0002_grant_service_role.sql`, `0003_drop_publish_log.sql`, `0004_posts_from_urls.sql`). It creates the tables and the public `templates` storage bucket. If the project already has tables called `settings`, `boards`, `posts`, `pins`, `templates` or `schedules` (for example from an earlier app), use a fresh project instead.
+1. **Database.** In the Supabase SQL editor, run the files in `supabase/migrations/` in order (`0001_init.sql`, `0002_grant_service_role.sql`, `0003_drop_publish_log.sql`, `0004_posts_from_urls.sql`, `0005_pin_layouts.sql`). It creates the tables and the public `templates` storage bucket. If the project already has tables called `settings`, `boards`, `posts`, `pins`, `templates` or `schedules` (for example from an earlier app), use a fresh project instead.
 2. **Environment.** Copy `.env.example` to `.env.local` and fill it in. The Supabase service role key is under Project Settings → API.
 3. **Run locally.**
    ```bash

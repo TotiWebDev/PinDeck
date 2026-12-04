@@ -215,3 +215,27 @@ tbody tr:hover{background:#fbfbfc}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media (max-width:900px){.editor{grid-template-columns:1fr!important}}
 @media (max-width:700px){.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:14px 16px}.kpi .mark{display:none}.head .sub{font-size:14px}}
+/* ---------- Pin builder ---------- */
+.builder{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:var(--gap);padding:var(--pad);align-items:start}
+@media (max-width:900px){.builder{grid-template-columns:minmax(0,1fr);padding:16px}}
+.canvas-wrap{display:flex;flex-direction:column;gap:10px;position:sticky;top:calc(var(--shell-topbar-height) + 8px)}
+@media (max-width:900px){.canvas-wrap{position:static}}
+.stage{position:relative;width:100%;overflow:hidden;border-radius:var(--radius-box);box-shadow:var(--shadow-float);touch-action:none;user-select:none}
+.stage .hit{position:absolute;cursor:move;outline:0 solid transparent}
+.stage .hit:hover{outline-style:dashed;outline-color:rgba(184,51,106,.6)}
+.stage .hit.on{outline-style:solid;outline-color:var(--accent)}
+.stage .grip{position:absolute;background:#fff;border:solid var(--accent);border-radius:50%;cursor:nwse-resize}
+.stage .guide{position:absolute;background:var(--accent);pointer-events:none}
+.inspector{display:flex;flex-direction:column;gap:18px}
+.inspector .field{display:flex;flex-direction:column;gap:8px;font-size:var(--fs-label);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.inspector .field .hint{font-weight:500;letter-spacing:0;text-transform:none;font-size:12px}
+.inspector input[type=range]{min-height:0;padding:0;background:none;border:0;accent-color:var(--accent);box-shadow:none}
+.layers{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.inspector .chip{border:1px solid transparent;cursor:pointer;font:inherit;font-size:13px;font-weight:600}
+.inspector .chip[aria-pressed=true]{background:var(--gray-900);color:#fff}
+.props{display:flex;flex-direction:column;gap:16px;padding:16px;border-radius:var(--radius-box);background:var(--ground);border:1px solid var(--border)}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.swatches input[type=color]{width:36px;height:30px;min-height:0;padding:2px;border-radius:10px;background:var(--surface);border:1px solid var(--border);cursor:pointer}
+.swatches button{width:26px;height:26px;border-radius:50%;border:1px solid var(--control);cursor:pointer;padding:0}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.picker label.up{position:relative;cursor:pointer;aspect-ratio:1;overflow:hidden}

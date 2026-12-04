@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkUrl, parsePage } from "./extract.ts";
+import { checkUrl, imagesFrom, parsePage } from "./extract.ts";
 
 const HTML = `<html><head><title>Ignored &amp; title</title>
 <meta property="og:title" content="48 hours in Porto">
@@ -33,4 +33,10 @@ test("checkUrl refuses private and non-web addresses", () => {
   for (const bad of ["ftp://x.com", "http://localhost:3000", "http://127.0.0.1", "http://10.0.0.2/", "http://[::1]/", "nonsense"]) {
     assert.throws(() => checkUrl(bad));
   }
+});
+
+test("imagesFrom reads any lazy-load attribute, not only data-src", () => {
+  const html = `<img width="1024" height="576" data-dth-src="/a.webp" data-dth-srcset="/a-768x432.webp 768w, /a.webp 1024w">
+    <img data-lazy-src="/b.jpg"><img src="data:image/svg+xml,x" data-src="/c.jpg">`;
+  assert.deepEqual(imagesFrom(html, "https://x.com/post/"), ["https://x.com/a.webp", "https://x.com/b.jpg", "https://x.com/c.jpg"]);
 });

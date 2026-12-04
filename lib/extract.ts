@@ -30,9 +30,11 @@ export function imagesFrom(html: string, base: string, limit = 24): string[] {
   for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
     const w = Number(attr(tag, "width")), h = Number(attr(tag, "height"));
     if ((w && w < 200) || (h && h < 150)) continue;
-    const set = attr(tag, "data-srcset") ?? attr(tag, "srcset");
+    // Lazy-loading themes keep the real file in data-src, data-lazy-src, data-dth-src… (and the matching srcset)
+    const lazy = (name: string) => tag.match(new RegExp(`\\sdata-(?:[\\w-]*-)?${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i"))?.slice(1).find((x) => x !== undefined)?.replace(/&amp;/g, "&");
+    const set = lazy("srcset") ?? attr(tag, "srcset");
     const best = set?.split(",").map((c) => c.trim().split(/\s+/)).sort((a, b) => parseInt(b[1] ?? "0") - parseInt(a[1] ?? "0"))[0]?.[0];
-    const src = best || attr(tag, "data-lazy-src") || attr(tag, "data-src") || attr(tag, "src");
+    const src = best || lazy("src") || attr(tag, "src");
     if (!src || src.startsWith("data:") || /\.svg(\?|$)/i.test(src) || JUNK.test(src)) continue;
     let url: string;
     try { url = new URL(src, base).href; } catch { continue; }

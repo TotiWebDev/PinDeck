@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { checkLogin, COOKIE, isValidSession, sessionToken } from "@/lib/auth.ts";
-import { db, getSettings, must } from "@/lib/db.ts";
+import { db, getSettings, must, type Box } from "@/lib/db.ts";
+import { cleanBoxes } from "@/lib/boxes.ts";
 import { importPosts, importUrls, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
 import { createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
@@ -112,14 +113,30 @@ export async function regenerate(form: FormData) {
 }
 
 export async function savePin(form: FormData) {
-  await run(`/studio/${str(form, "post_id", 64)}?pin=${str(form, "pin_id", 64)}`, async () => {
-    const photo = await upload(form.get("photo"), "photos", /\.(png|jpe?g)$/i); // the pin renderer reads PNG and JPEG
+  const pinId = str(form, "pin_id", 64);
+  await run(`/studio/${str(form, "post_id", 64)}?pin=${pinId}`, async () => {
+    const pin = must(await db.from("pins").select("template_id, image_url, posts(id, images, image_url)").eq("id", pinId).single());
+    const post = pin.posts as unknown as { id: string; images: string[] | null; image_url: string | null };
+    // An uploaded photo joins the article's photos, so every pin of the article can use it
+    const photo = await upload(form.get("photo"), "photos", /\.(png|jpe?g|webp)$/i);
+    const images = [...(post.images ?? []), ...(photo ? [photo] : [])];
+    if (photo) must(await db.from("posts").update({ images }).eq("id", post.id));
+    const template_id = str(form, "template_id", 64) || null;
+    // boxes: the pin builder's layout; missing means unchanged, and a new style without edits follows that style
+    let boxes: Box[] | null | undefined = template_id !== pin.template_id ? null : undefined;
+    const raw = str(form, "boxes", 100_000);
+    if (raw) {
+      let parsed: unknown;
+      try { parsed = JSON.parse(raw); } catch { throw new Error("The pin layout could not be read. Reload and try again."); }
+      const list = Array.isArray(parsed) ? parsed.map((b) => (b?.src === "upload" ? { ...b, src: photo } : b)) : parsed;
+      boxes = cleanBoxes(list, [...images, pin.image_url, post.image_url].filter((x): x is string => !!x));
+    }
     must(await db.from("pins").update({
       headline: str(form, "headline", 80), subline: str(form, "subline", 100), title: str(form, "title", 100),
       description: str(form, "description", 500), alt_text: str(form, "alt_text", 500),
-      template_id: str(form, "template_id", 64) || null, image_url: photo ?? (str(form, "image_url", 1000) || null),
+      template_id, ...(boxes !== undefined ? { boxes: boxes?.length ? boxes : null } : {}),
       updated_at: new Date().toISOString(),
-    }).eq("id", str(form, "pin_id", 64)));
+    }).eq("id", pinId));
   });
 }
 
@@ -205,9 +222,8 @@ async function upload(file: FormDataEntryValue | null, folder: string, allowed: 
 
 export async function saveTemplate(form: FormData) {
   await run("/templates", async () => {
-    let boxes: unknown;
-    try { boxes = JSON.parse(str(form, "boxes", 20000) || "[]"); } catch { throw new Error("Text boxes must be valid JSON."); }
-    if (!Array.isArray(boxes)) throw new Error("Text boxes must be a JSON list.");
+    let boxes: Box[];
+    try { boxes = cleanBoxes(JSON.parse(str(form, "boxes", 20000) || "[]")); } catch { throw new Error("Boxes must be a valid JSON list."); }
     const background_url = await upload(form.get("background"), "backgrounds", /\.(png|jpe?g)$/i);
     const font_url = await upload(form.get("font"), "fonts", /\.(ttf|otf|woff)$/i); // the renderer cannot read woff2
     const id = str(form, "template_id", 64);

@@ -17,12 +17,12 @@ export type Box = {
   kind: "image" | "headline" | "subline" | "url" | "panel"; x: number; y: number; w: number; h: number;
   size?: number; min?: number; color?: string; align?: "left" | "center" | "right"; weight?: 400 | 700;
   font?: "sans" | "soft" | "marker" | "serif"; upper?: boolean; spacing?: number; // text: bundled font, capitals, letter spacing in em
-  n?: number;                                      // image: 0 = the pin's photo, 1, 2, 3 = the article's next photos
+  n?: number; src?: string;                        // image: n 0 = the pin's photo, 1, 2, 3 = the article's next photos; src = a chosen photo
   fill?: string; radius?: number; shadow?: string; // panel (and image corners): colour, corner radius, CSS box-shadow
 };
 export type Template = { id: string; name: string; background_url: string | null; font_url: string | null; boxes: Box[]; active: boolean };
 export type Post = { id: string; wp_id: number | null; images: string[]; url: string; title: string; excerpt: string; content_text: string; image_url: string | null; categories: string[]; board_ids: string[]; published_at: string | null };
-export type Pin = { id: string; post_id: string; template_id: string | null; image_url: string | null; headline: string; subline: string; title: string; description: string; alt_text: string; updated_at: string };
+export type Pin = { id: string; post_id: string; template_id: string | null; image_url: string | null; headline: string; subline: string; title: string; description: string; alt_text: string; updated_at: string; boxes: Box[] | null };
 export type Schedule = { id: string; pin_id: string; board_id: string; publish_at: string; status: "scheduled" | "publishing" | "published" | "failed"; attempts: number; pinterest_pin_id: string | null; error: string | null; published_at: string | null };
 
 /** Throws on a Supabase error so callers never silently act on missing data. */

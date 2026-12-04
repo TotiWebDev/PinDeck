@@ -6,21 +6,42 @@ import { pinImageUrl } from "./pinimage.ts";
 import { nextAttempt } from "./retry.ts";
 import { syncPosts } from "./wordpress.ts";
 import { fetchPage } from "./extract.ts";
+import { BUILT_IN } from "./styles.ts";
 
 const activeBoards = async () => must(await db.from("boards").select("*").eq("active", true)) as Board[];
 
-/** Gemini writes copy for `count` variations; each gets the next active template in turn. */
+/** Gemini writes copy for `count` variations; each gets the next active style and its own photo from the article. */
 export async function makePins(postId: string, count?: number): Promise<Pin[]> {
   const s = await getSettings();
-  const post = must(await db.from("posts").select("*").eq("id", postId).single()) as Post;
+  let post = must(await db.from("posts").select("*").eq("id", postId).single()) as Post;
+  // Posts imported before photos were collected only know their featured image: read the article once more
+  if ((post.images ?? []).length < 2) {
+    try {
+      const page = await fetchPage(post.url);
+      if (page.images.length > (post.images ?? []).length) {
+        post = must(await db.from("posts").update({ images: page.images, image_url: post.image_url ?? page.image_url }).eq("id", postId).select("*").single()) as Post;
+      }
+    } catch { /* the article stays as it is; pins still get its featured image */ }
+  }
   const boards = await activeBoards();
-  const templates = must(await db.from("templates").select("*").eq("active", true).order("created_at")) as Template[];
+  const templates = await activeTemplates();
+  const photos = [...new Set([post.image_url, ...(post.images ?? [])].filter((x): x is string => !!x))];
+  const existing = must(await db.from("pins").select("id").eq("post_id", postId)).length; // "Another pin" continues the rotation
   const n = count ?? s.pins_per_post;
   const copy = await writeCopy(post, boards, n, s.voice);
   must(await db.from("posts").update({ board_ids: copy.board_ids }).eq("id", postId));
   return must(await db.from("pins").insert(copy.pins.map((c, i) => ({
-    post_id: postId, template_id: templates.length ? templates[i % templates.length].id : null, ...c,
+    post_id: postId, ...c,
+    template_id: templates.length ? templates[(existing + i) % templates.length].id : null,
+    image_url: photos.length ? photos[(existing + i) % photos.length] : null,
   }))).select("*")) as Pin[];
+}
+
+/** Active styles; the built-in ones are added the first time none exist, so new pins never fall back to the plain layout. */
+async function activeTemplates(): Promise<Template[]> {
+  const all = must(await db.from("templates").select("*").order("created_at")) as Template[];
+  if (!all.length) return must(await db.from("templates").insert(BUILT_IN.map((t) => ({ ...t, active: true }))).select("*")) as Template[];
+  return all.filter((t) => t.active);
 }
 
 /** Adds article pages as posts, three fetches at a time; a URL already known is refreshed, not duplicated. */
