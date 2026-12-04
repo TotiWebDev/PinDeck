@@ -1,7 +1,8 @@
 import { db, must, type Template } from "@/lib/db.ts";
 import { Submit } from "@/components/Submit.tsx";
 import { Flash } from "@/components/Flash.tsx";
-import { saveTemplate } from "@/app/actions.ts";
+import { addBuiltInStyles, saveTemplate } from "@/app/actions.ts";
+import { BUILT_IN } from "@/lib/styles.ts";
 
 const EXAMPLE = JSON.stringify([
   { kind: "image", x: 0, y: 0, w: 1000, h: 900 },
@@ -28,7 +29,7 @@ function TemplateForm({ t, sampleId }: { t?: Template; sampleId?: string }) {
           <label className="field grow">Background from Canva (PNG or JPG, 1000 × 1500){t?.background_url ? " — uploaded" : ""}<input type="file" name="background" accept=".png,.jpg,.jpeg" /></label>
           <label className="field grow">Brand font (TTF, OTF or WOFF){t?.font_url ? " — uploaded" : ""}<input type="file" name="font" accept=".ttf,.otf,.woff" /></label>
         </div>
-        <label className="field">Boxes (position in px on the 1000 × 1500 pin; kinds: image, headline, subline, url)
+        <label className="field">Boxes (position in px on the 1000 × 1500 pin; kinds: image, headline, subline, url, panel; see lib/db.ts for every option)
           <textarea name="boxes" rows={8} defaultValue={t ? JSON.stringify(t.boxes, null, 1) : EXAMPLE} style={{ fontFamily: "ui-monospace, monospace", fontSize: 12 }} />
         </label>
         <div><Submit className="btn primary">{t ? "Save" : "Add template"}</Submit></div>
@@ -48,6 +49,13 @@ export default async function Templates({ searchParams }: { searchParams: Promis
         <span className="muted">New pins rotate through the active templates. Until you add one, pins use the built-in layout.</span>
       </div>
       <Flash sp={sp} />
+      <section className="card pad row" aria-labelledby="styles-h" style={{ justifyContent: "space-between" }}>
+        <div className="stack" style={{ gap: 4 }}>
+          <h2 id="styles-h">Built-in styles</h2>
+          <span className="muted">{BUILT_IN.map((t) => t.name).join(" · ")}. The collages fill their extra squares with more photos from the article.</span>
+        </div>
+        <form action={addBuiltInStyles}><Submit className="btn primary">Add the built-in styles</Submit></form>
+      </section>
       <section className="card pad stack" style={{ gap: 8 }} aria-label="How to bring a Canva template in">
         <h2 style={{ fontSize: 16 }}>From Canva in three steps</h2>
         <span>1. In Canva, open your pin design (1000 × 1500), delete the photo and the text you want filled in, and download it as PNG.</span>

@@ -13,7 +13,13 @@ export type Settings = {
   pinterest_token_expires_at: string | null; wp_last_sync: string | null;
 };
 export type Board = { id: string; pinterest_id: string; name: string; description: string; active: boolean; priority: number; daily_cap: number; categories: string[] };
-export type Box = { kind: "image" | "headline" | "subline" | "url"; x: number; y: number; w: number; h: number; size?: number; min?: number; color?: string; align?: "left" | "center" | "right"; weight?: 400 | 700 };
+export type Box = {
+  kind: "image" | "headline" | "subline" | "url" | "panel"; x: number; y: number; w: number; h: number;
+  size?: number; min?: number; color?: string; align?: "left" | "center" | "right"; weight?: 400 | 700;
+  font?: "sans" | "soft" | "marker" | "serif"; upper?: boolean; spacing?: number; // text: bundled font, capitals, letter spacing in em
+  n?: number;                                      // image: 0 = the pin's photo, 1, 2, 3 = the article's next photos
+  fill?: string; radius?: number; shadow?: string; // panel (and image corners): colour, corner radius, CSS box-shadow
+};
 export type Template = { id: string; name: string; background_url: string | null; font_url: string | null; boxes: Box[]; active: boolean };
 export type Post = { id: string; wp_id: number | null; images: string[]; url: string; title: string; excerpt: string; content_text: string; image_url: string | null; categories: string[]; board_ids: string[]; published_at: string | null };
 export type Pin = { id: string; post_id: string; template_id: string | null; image_url: string | null; headline: string; subline: string; title: string; description: string; alt_text: string; updated_at: string };

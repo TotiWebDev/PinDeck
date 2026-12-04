@@ -9,10 +9,10 @@ export function wrapCount(text: string, charsPerLine: number): number {
   return lines;
 }
 
-/** Largest font size in [min, max] whose wrapped text fits the box; `fits` is false if even min overflows. */
-export function fitText(text: string, w: number, h: number, max: number, min: number): { size: number; fits: boolean } {
+/** Largest font size in [min, max] whose wrapped text fits the box; `em` is the font's average glyph width. `fits` is false if even min overflows. */
+export function fitText(text: string, w: number, h: number, max: number, min: number, em = 0.55): { size: number; fits: boolean } {
   for (let size = max; size >= min; size -= 2) {
-    const perLine = Math.max(1, Math.floor(w / (size * 0.55)));
+    const perLine = Math.max(1, Math.floor(w / (size * em)));
     if (wrapCount(text, perLine) * size * 1.12 <= h) return { size, fits: true };
   }
   return { size: min, fits: false };

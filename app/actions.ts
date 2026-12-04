@@ -7,6 +7,7 @@ import { db, getSettings, must } from "@/lib/db.ts";
 import { importPosts, importUrls, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
 import { createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
+import { BUILT_IN } from "@/lib/styles.ts";
 
 const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
 const int = (f: FormData, k: string, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(f.get(k)) || min)));
@@ -213,5 +214,15 @@ export async function saveTemplate(form: FormData) {
     const row = { name: str(form, "name", 80) || "Untitled", boxes, active: form.get("active") === "on", ...(background_url ? { background_url } : {}), ...(font_url ? { font_url } : {}) };
     must(id ? await db.from("templates").update(row).eq("id", id) : await db.from("templates").insert(row));
     return "Template saved.";
+  });
+}
+
+/** Saves the ready-made layouts as ordinary templates, once each, so they can be previewed, edited and switched off. */
+export async function addBuiltInStyles() {
+  await run("/templates", async () => {
+    const have = new Set(must(await db.from("templates").select("name")).map((t) => t.name));
+    const rows = BUILT_IN.filter((t) => !have.has(t.name)).map((t) => ({ ...t, active: true }));
+    if (rows.length) must(await db.from("templates").insert(rows));
+    return rows.length ? `${rows.length} styles added. New pins rotate through every active template.` : "The built-in styles are already here.";
   });
 }
