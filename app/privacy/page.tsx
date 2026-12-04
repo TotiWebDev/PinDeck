@@ -35,7 +35,7 @@ export default function Privacy() {
       </ul>
 
       <h2>Security</h2>
-      <p>The app is password-protected. Pinterest tokens are kept on the server only and are never shown in the browser. All connections use HTTPS.</p>
+      <p>The app is protected by a username and password. Pinterest tokens are kept on the server only and are never shown in the browser. All connections use HTTPS.</p>
 
       <h2>Keeping and deleting data</h2>
       <p>Data is kept while the owner uses the app. In Settings, “Disconnect and delete Pinterest data” immediately deletes the access token, username, boards, schedule and publishing history. Access can also be revoked at any time in Pinterest under Settings → Security and logins → Apps, which stops the app from reaching the account. On request, all other stored data is deleted within 30 days.</p>

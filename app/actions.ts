@@ -2,7 +2,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { COOKIE, isValidSession, safeEqual, sessionToken } from "@/lib/auth.ts";
+import { checkLogin, COOKIE, isValidSession, sessionToken } from "@/lib/auth.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { importPosts, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
 import { createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
@@ -27,7 +27,8 @@ async function run(back: string, fn: () => Promise<string | void>) {
 }
 
 export async function login(form: FormData) {
-  const ok = !!process.env.APP_PASSWORD && safeEqual(str(form, "password"), process.env.APP_PASSWORD);
+  if (!process.env.APP_USERNAME || !process.env.APP_PASSWORD) redirect("/login?error=setup");
+  const ok = checkLogin(str(form, "username", 200), str(form, "password"));
   if (!ok) { await new Promise((r) => setTimeout(r, 1000)); redirect("/login?error=1"); } // slows password guessing
   (await cookies()).set(COOKIE, await sessionToken(), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
   redirect("/");

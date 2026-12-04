@@ -1,4 +1,4 @@
-// Single-user session: the cookie is an HMAC of the password, so changing APP_PASSWORD or SESSION_SECRET logs every browser out.
+// Single-user session: the cookie is an HMAC of the username and password, so changing APP_USERNAME, APP_PASSWORD or SESSION_SECRET logs every browser out.
 export const COOKIE = "bc_session";
 
 async function hmac(text: string): Promise<string> {
@@ -7,10 +7,21 @@ async function hmac(text: string): Promise<string> {
   return Buffer.from(sig).toString("base64url");
 }
 
-export const sessionToken = () => hmac(`boardcast-session-v1:${process.env.APP_PASSWORD ?? ""}`);
+// Usernames and emails are matched case-insensitively
+export const normUser = (u: string) => u.trim().toLowerCase();
+
+export const sessionToken = () => hmac(`boardcast-session-v2:${normUser(process.env.APP_USERNAME ?? "")}:${process.env.APP_PASSWORD ?? ""}`);
+
+/** Checks both fields every time (no early exit), so timing doesn't reveal which one was wrong. */
+export function checkLogin(username: string, password: string): boolean {
+  const u = normUser(process.env.APP_USERNAME ?? ""), p = process.env.APP_PASSWORD ?? "";
+  if (!u || !p) return false;
+  const userOk = safeEqual(normUser(username), u), passOk = safeEqual(password, p);
+  return userOk && passOk;
+}
 
 export async function isValidSession(value: string | undefined): Promise<boolean> {
-  if (!value || !process.env.SESSION_SECRET || !process.env.APP_PASSWORD) return false;
+  if (!value || !process.env.SESSION_SECRET || !process.env.APP_USERNAME || !process.env.APP_PASSWORD) return false;
   return safeEqual(value, await sessionToken());
 }
 

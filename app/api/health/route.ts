@@ -2,7 +2,7 @@ import { db } from "@/lib/db.ts";
 
 // Setup check (login required): which settings are missing and whether the database answers. Never returns secret values.
 export async function GET() {
-  const names = ["APP_URL", "APP_PASSWORD", "SESSION_SECRET", "CRON_SECRET", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "WP_URL", "GEMINI_API_KEY", "PINTEREST_APP_ID", "PINTEREST_APP_SECRET"];
+  const names = ["APP_URL", "APP_USERNAME", "APP_PASSWORD", "SESSION_SECRET", "CRON_SECRET", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "WP_URL", "GEMINI_API_KEY", "PINTEREST_APP_ID", "PINTEREST_APP_SECRET"];
   const missing = names.filter((n) => !process.env[n]);
   let database = "ok";
   try {
