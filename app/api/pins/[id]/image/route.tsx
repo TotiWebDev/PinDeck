@@ -8,7 +8,14 @@ import { COOKIE, isValidSession } from "@/lib/auth.ts";
 export const runtime = "nodejs";
 
 const W = 1000, H = 1500;
-const fontFile = (w: number) => readFile(path.join(process.cwd(), `node_modules/@fontsource/dm-sans/files/dm-sans-latin-${w}-normal.woff`));
+const fontFile = (file: string) => readFile(path.join(process.cwd(), "node_modules/@fontsource", file));
+// Bundled pin fonts (Box.font): satori family name, files by weight, and the average glyph width used to fit text
+const FONTS = {
+  sans: { family: "Pin", files: { 400: "dm-sans/files/dm-sans-latin-400-normal.woff", 700: "dm-sans/files/dm-sans-latin-700-normal.woff" }, em: 0.55, italic: false },
+  soft: { family: "Soft", files: { 700: "fraunces/files/fraunces-latin-800-normal.woff" }, em: 0.6, italic: false },
+  marker: { family: "Marker", files: { 400: "permanent-marker/files/permanent-marker-latin-400-normal.woff" }, em: 0.68, italic: false },
+  serif: { family: "Serif", files: { 700: "playfair-display/files/playfair-display-latin-700-italic.woff" }, em: 0.5, italic: true },
+} as const;
 
 // Used until you add your own Canva templates: photo on top, solid band with the headline below.
 const FALLBACK: Box[] = [
@@ -44,10 +51,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const t = q.get("t");
   const tpl = t === "none" ? null : t ? (await db.from("templates").select("*").eq("id", t).single()).data as Template | null : pin.templates as Template | null;
   const boxes = tpl?.boxes?.length ? tpl.boxes : FALLBACK;
-  let photo: string | undefined, background: string | undefined, brand: ArrayBuffer | undefined;
+  // Photo 0 is the pin's own; image boxes with n = 1, 2, 3 take the article's next photos (repeating if it has fewer)
+  const first = (pin as Pin).image_url ?? post.image_url;
+  const photos = [...new Set([first, ...(post.images ?? [])].filter((x): x is string => !!x))];
+  const pick = (n = 0) => photos.length ? photos[n % photos.length] : undefined;
+  const wanted = [...new Set(boxes.filter((b) => b.kind === "image").map((b) => pick(b.n)).filter((x): x is string => !!x))];
+  let loaded: (string | undefined)[], background: string | undefined, brand: ArrayBuffer | undefined;
   try {
-    [photo, background, brand] = await Promise.all([
-      load((pin as Pin).image_url ?? post.image_url).then(dataUrl),
+    [loaded, background, brand] = await Promise.all([
+      Promise.all(wanted.map((u) => load(u).then(dataUrl))),
       load(tpl?.background_url).then(dataUrl),
       load(tpl?.font_url).then((r) => r?.buf),
     ]);
@@ -55,36 +67,47 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     // A missing photo or background must not become a broken pin on Pinterest: fail loudly instead.
     return new Response(e instanceof Error ? e.message : String(e), { status: 502 });
   }
+  const photoFor = (b: Box) => loaded[wanted.indexOf(pick(b.n) ?? "")];
   const host = new URL(post.url).hostname.replace(/^www\./, "");
 
-  const fonts: { name: string; data: ArrayBuffer | Buffer; weight: 400 | 700 }[] = [
-    { name: "Pin", data: await fontFile(400), weight: 400 },
-    { name: "Pin", data: await fontFile(700), weight: 700 },
-  ];
-  if (brand) {
-    // Brand font from Canva: one file used for every weight
-    fonts.splice(0, 2, { name: "Pin", data: brand, weight: 400 }, { name: "Pin", data: brand, weight: 700 });
+  // Only the fonts this layout uses are loaded; a brand font (Templates upload) replaces the sans one
+  const used = new Set(boxes.filter((b) => b.kind !== "image" && b.kind !== "panel").map((b) => b.font ?? "sans"));
+  const fonts: { name: string; data: ArrayBuffer | Buffer; weight: 400 | 700; style: "normal" | "italic" }[] = [];
+  for (const key of used) {
+    const f = FONTS[key] ?? FONTS.sans;
+    for (const [w, file] of Object.entries(f.files)) {
+      fonts.push({ name: f.family, data: key === "sans" && brand ? brand : await fontFile(file), weight: Number(w) as 400 | 700, style: f.italic ? "italic" : "normal" });
+    }
   }
 
-  const text = (b: Box) => (b.kind === "headline" ? pin.headline : b.kind === "subline" ? pin.subline : host);
+  const text = (b: Box) => {
+    const t = b.kind === "headline" ? pin.headline : b.kind === "subline" ? pin.subline : host;
+    return b.upper ? t.toUpperCase() : t;
+  };
 
   return new ImageResponse(
     (
-      <div style={{ width: W, height: H, display: "flex", position: "relative", background: tpl ? "#ffffff" : "#1f5f63", fontFamily: "Pin" }}>
+      <div style={{ width: W, height: H, display: "flex", position: "relative", background: tpl ? "#ffffff" : "#1f5f63" }}>
         {background ? <img src={background} width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }} /> : null}
         {boxes.map((b, i) => {
+          const at = { position: "absolute" as const, left: b.x, top: b.y, width: b.w, height: b.h };
+          if (b.kind === "panel") return <div key={i} style={{ ...at, background: b.fill ?? "#ffffff", borderRadius: b.radius ?? 0, ...(b.shadow ? { boxShadow: b.shadow } : {}) }} />; // satori rejects boxShadow: undefined
           if (b.kind === "image") {
-            return photo ? <img key={i} src={photo} width={b.w} height={b.h} style={{ position: "absolute", left: b.x, top: b.y, objectFit: "cover" }} /> : null;
+            const src = photoFor(b);
+            return src ? <img key={i} src={src} width={b.w} height={b.h} style={{ ...at, objectFit: "cover", borderRadius: b.radius ?? 0 }} /> : null;
           }
           const t = text(b);
           if (!t) return null;
-          const { size } = fitText(t, b.w, b.h, b.size ?? 64, b.min ?? 28);
+          const f = FONTS[b.font ?? "sans"] ?? FONTS.sans;
+          const weights = Object.keys(f.files).map(Number) as (400 | 700)[];
+          const weight = weights.includes(b.weight ?? 400) ? b.weight ?? 400 : weights[0];
+          const { size } = fitText(t, b.w, b.h, b.size ?? 64, b.min ?? 28, b.upper ? f.em * 1.18 : f.em);
           return (
             <div key={i} style={{
-              position: "absolute", left: b.x, top: b.y, width: b.w, height: b.h, display: "flex",
+              ...at, display: "flex", fontFamily: f.family, fontStyle: f.italic ? "italic" : "normal",
               alignItems: "center", justifyContent: b.align === "center" ? "center" : b.align === "right" ? "flex-end" : "flex-start",
-              textAlign: b.align ?? "left", fontSize: size, lineHeight: 1.1, fontWeight: b.weight ?? 400, color: b.color ?? "#111827",
-              letterSpacing: b.kind === "headline" ? "-0.02em" : "0",
+              textAlign: b.align ?? "left", fontSize: size, lineHeight: 1.08, fontWeight: weight,
+              color: b.color ?? "#111827", letterSpacing: b.spacing != null ? `${b.spacing}em` : b.kind === "headline" ? "-0.02em" : "0",
             }}>{t}</div>
           );
         })}

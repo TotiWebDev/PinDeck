@@ -13,3 +13,8 @@ test("fitText shrinks long text and flags overflow", () => {
   assert.ok(long.fits && long.size < 96);
   assert.equal(fitText("word ".repeat(200), 840, 300, 96, 40).fits, false);
 });
+
+test("fitText sets wide fonts smaller", () => {
+  const t = "Save this for later in Porto";
+  assert.ok(fitText(t, 720, 220, 140, 40, 0.68).size < fitText(t, 720, 220, 140, 40, 0.5).size);
+});
