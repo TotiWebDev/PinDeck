@@ -46,7 +46,7 @@ export default async function Boards({ searchParams }: { searchParams: Promise<{
                   <td className="num">{upcoming.filter((u) => u.board_id === b.id).length}</td>
                   <td className="muted" style={{ whiteSpace: "nowrap" }}>{lastPin ? fmt(lastPin, s.tz, { day: "numeric", month: "short" }) : "—"}</td>
                   <td><input form={f} type="checkbox" name="active" aria-label={`Pin to ${b.name}`} defaultChecked={b.active} /></td>
-                  <td><button form={f} className="btn">Save</button></td>
+                  <td><button form={f} className="btn sm">Save</button></td>
                 </tr>
               );
             })}

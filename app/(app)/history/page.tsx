@@ -24,11 +24,11 @@ export default async function History({ searchParams }: { searchParams: Promise<
           <h1>History</h1>
           <span className="muted">{total} pins published in total · every attempt is logged</span>
         </div>
-        <div className="row">
-          <Link className="btn" aria-current={!f ? "page" : undefined} href="/history">All</Link>
-          <Link className="btn" aria-current={f === "published" ? "page" : undefined} href="/history?f=published">Published</Link>
-          <Link className="btn" aria-current={f === "failed" ? "page" : undefined} href="/history?f=failed">Failed</Link>
-        </div>
+        <nav className="tabs" aria-label="Filter">
+          <Link aria-current={!f ? "page" : undefined} href="/history">All</Link>
+          <Link aria-current={f === "published" ? "page" : undefined} href="/history?f=published">Published</Link>
+          <Link aria-current={f === "failed" ? "page" : undefined} href="/history?f=failed">Failed</Link>
+        </nav>
       </div>
       <Flash sp={sp} />
       <div className="card scroll">
@@ -38,13 +38,13 @@ export default async function History({ searchParams }: { searchParams: Promise<
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="num" style={{ textAlign: "left", whiteSpace: "nowrap" }}>{fmt(r.published_at ?? r.publish_at, s.tz)}</td>
-                <td><div className="row" style={{ flexWrap: "nowrap" }}><img className="thumb" style={{ width: 24 }} src={pinImagePath(r.pins)} alt="" /><Link href={`/studio/${r.pins.posts.id}`}>{r.pins.title}</Link></div></td>
+                <td><div className="row" style={{ flexWrap: "nowrap" }}><img className="thumb" style={{ width: 32 }} src={pinImagePath(r.pins)} alt="" /><Link href={`/studio/${r.pins.posts.id}`}>{r.pins.title}</Link></div></td>
                 <td>{r.boards.name}</td>
                 <td className="muted">{new URL(r.pins.posts.url).pathname}</td>
                 <td><span className={`tag ${r.status}`}>{r.status}</span>{r.error ? <span className="small" style={{ color: "var(--status-failed-ink)", marginLeft: 8 }}>{r.error}</span> : null}</td>
                 <td>{r.status === "published" && r.pinterest_pin_id
-                  ? <a className="btn ghost" href={`https://www.pinterest.com/pin/${r.pinterest_pin_id}/`} target="_blank" rel="noreferrer">View on Pinterest</a>
-                  : r.status === "failed" ? <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><Submit className="btn">Retry</Submit></form> : null}
+                  ? <a className="btn sm" href={`https://www.pinterest.com/pin/${r.pinterest_pin_id}/`} target="_blank" rel="noreferrer">View on Pinterest</a>
+                  : r.status === "failed" ? <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><Submit className="btn sm primary">Retry</Submit></form> : null}
                 </td>
               </tr>
             ))}

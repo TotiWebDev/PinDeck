@@ -1,14 +1,10 @@
 import { db, must, type Post } from "./db.ts";
+import { imagesFrom, stripHtml } from "./extract.ts";
 
 type WpPost = {
   id: number; link: string; date_gmt: string; title: { rendered: string }; excerpt: { rendered: string }; content: { rendered: string };
   _embedded?: { "wp:featuredmedia"?: { source_url?: string }[]; "wp:term"?: { taxonomy: string; name: string }[][] };
 };
-
-const ENTITIES: Record<string, string> = { "&amp;": "&", "&quot;": '"', "&#039;": "'", "&#8217;": "’", "&#8216;": "‘", "&#8220;": "“", "&#8221;": "”", "&#8211;": "–", "&#8212;": "—", "&nbsp;": " ", "&lt;": "<", "&gt;": ">", "&#038;": "&" };
-export const stripHtml = (html: string) =>
-  html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")
-    .replace(/&[#\w]+;/g, (e) => ENTITIES[e] ?? " ").replace(/\s+/g, " ").trim();
 
 /** Imports the latest 100 published posts (all, up to 1000, when `all`). Returns posts not seen before, so back-dated or late posts are not missed. */
 export async function syncPosts(all: boolean): Promise<Post[]> {
@@ -24,10 +20,15 @@ export async function syncPosts(all: boolean): Promise<Post[]> {
       wp_id: p.id, url: p.link, title: stripHtml(p.title.rendered), excerpt: stripHtml(p.excerpt.rendered),
       content_text: stripHtml(p.content.rendered).slice(0, 20000),
       image_url: p._embedded?.["wp:featuredmedia"]?.[0]?.source_url ?? null,
+      images: [...new Set([p._embedded?.["wp:featuredmedia"]?.[0]?.source_url, ...imagesFrom(p.content.rendered, p.link)].filter((x): x is string => !!x))].slice(0, 24),
       categories: (p._embedded?.["wp:term"] ?? []).flat().filter((t) => t.taxonomy === "category").map((t) => t.name),
       published_at: p.date_gmt + "Z",
     }));
     if (rows.length) {
+      // A post first added from its URL becomes this WordPress post, instead of a duplicate
+      for (const r of must(await db.from("posts").select("id, url").is("wp_id", null).in("url", rows.map((r) => r.url)))) {
+        must(await db.from("posts").update({ wp_id: rows.find((x) => x.url === r.url)!.wp_id }).eq("id", r.id));
+      }
       const existing = new Set(must(await db.from("posts").select("wp_id").in("wp_id", rows.map((r) => r.wp_id))).map((r) => r.wp_id));
       const saved = must(await db.from("posts").upsert(rows, { onConflict: "wp_id" }).select("*")) as Post[];
       fresh.push(...saved.filter((p) => !existing.has(p.wp_id)));

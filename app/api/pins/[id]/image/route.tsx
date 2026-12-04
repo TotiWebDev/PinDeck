@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { db, type Box, type Pin, type Post, type Template } from "@/lib/db.ts";
 import { fitText } from "@/lib/fit.ts";
+import { COOKIE, isValidSession } from "@/lib/auth.ts";
 
 export const runtime = "nodejs";
 
@@ -29,10 +30,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const { data: pin } = await db.from("pins").select("*, posts(*), templates(*)").eq("id", id).single();
   if (!pin) return new Response("Not found", { status: 404 });
+  const q = new URL(req.url).searchParams;
+  // ?preview with h, s, img: the editor's live preview of unsaved text and photo. Owner only, never cached.
+  const cookie = req.headers.get("cookie")?.match(new RegExp(`(?:^|; )${COOKIE}=([^;]+)`))?.[1];
+  const preview = q.has("preview") && await isValidSession(cookie ? decodeURIComponent(cookie) : undefined);
+  if (preview) {
+    pin.headline = q.get("h") ?? pin.headline;
+    pin.subline = q.get("s") ?? pin.subline;
+    pin.image_url = q.get("img") || pin.image_url;
+  }
   const post = pin.posts as Post;
   // ?t=<template id> previews this pin in another template (Templates page)
-  const t = new URL(req.url).searchParams.get("t");
-  const tpl = t ? (await db.from("templates").select("*").eq("id", t).single()).data as Template | null : pin.templates as Template | null;
+  const t = q.get("t");
+  const tpl = t === "none" ? null : t ? (await db.from("templates").select("*").eq("id", t).single()).data as Template | null : pin.templates as Template | null;
   const boxes = tpl?.boxes?.length ? tpl.boxes : FALLBACK;
   let photo: string | undefined, background: string | undefined, brand: ArrayBuffer | undefined;
   try {
@@ -80,6 +90,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         })}
       </div>
     ),
-    { width: W, height: H, fonts, headers: { "Cache-Control": "public, max-age=300, s-maxage=86400" } },
+    { width: W, height: H, fonts, headers: { "Cache-Control": preview ? "private, no-store" : "public, max-age=300, s-maxage=86400" } },
   );
 }

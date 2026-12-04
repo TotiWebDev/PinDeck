@@ -1,33 +1,36 @@
-/* PinDeck design tokens: primitive -> semantic -> component.
-   App style "accent ladder" (light): the full raspberry only on small marks,
-   its pale tints carry areas. The pins' own images supply the colour. */
+/* Boardcast design tokens: primitive -> semantic -> component.
+   "Pinboard" style: white rounded cards on a soft grey ground, grey filled controls,
+   pill buttons, raspberry for the one main action and the selected state.
+   The pins' own photos supply the rest of the colour. */
 
 /* ---------- Primitive ---------- */
 :root {
   --gray-0: #ffffff;
-  --gray-25: #fbf7f8;   /* ground, tinted toward the accent */
-  --gray-50: #f3f4f6;
-  --gray-100: #f2f2f2;
-  --gray-200: #e5e7eb;
-  --gray-300: #d1d5db;
-  --gray-600: #5f6672;
-  --gray-700: #374151;
-  --gray-900: #111827;
+  --gray-25: #f6f6f8;   /* ground */
+  --gray-50: #f1f2f5;   /* filled controls, chips */
+  --gray-100: #e9eaee;
+  --gray-200: #e1e3e8;
+  --gray-300: #cdd0d6;
+  --gray-600: #5d6169;
+  --gray-700: #3a3d44;
+  --gray-900: #16171a;
 
-  --raspberry-50: #fdf2f7;
-  --raspberry-200: #f8dbe8;
+  --raspberry-50: #fcf0f5;
+  --raspberry-100: #f9e1eb;
+  --raspberry-200: #f3c6d8;
   --raspberry-400: #d4618f;
   --raspberry-600: #b8336a;
+  --raspberry-700: #9c2858;
   --raspberry-900: #6b1d3e;
 
-  --green-100: #dcfce7; --green-700: #247b50; --green-900: #14532d;
-  --red-100: #ffedea;   --red-600: #c4242a;   --red-900: #831c1e;
-  --amber-50: #fffbeb;  --amber-800: #92400e;
+  --green-50: #ecfaf1;  --green-100: #dcfce7; --green-700: #247b50; --green-900: #14532d;
+  --red-50: #fff3f1;    --red-100: #ffe4e0;   --red-600: #c4242a;   --red-900: #831c1e;
+  --amber-50: #fff9e8;  --amber-200: #f6e2a6; --amber-800: #8a4b0c;
 
-  --font-sans: "DM Sans", Inter, system-ui, sans-serif;
-  --fs-12: 12px; --fs-14: 14px; --fs-18: 18px; --fs-24: 24px; --fs-32: 32px;
-  --space-4: 4px; --space-8: 8px; --space-16: 16px; --space-24: 24px; --space-32: 32px;
-  --radius-6: 6px; --radius-8: 8px;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --fs-12: 12px; --fs-13: 13px; --fs-15: 15px; --fs-18: 18px; --fs-22: 22px; --fs-28: 28px; --fs-32: 32px;
+  --space-4: 4px; --space-8: 8px; --space-12: 12px; --space-16: 16px; --space-20: 20px; --space-24: 24px;
+  --radius-10: 10px; --radius-14: 14px; --radius-18: 18px; --radius-24: 24px; --radius-pill: 999px;
 }
 
 /* ---------- Semantic ---------- */
@@ -35,13 +38,14 @@
   --ground: var(--gray-25);
   --surface: var(--gray-0);
   --raised: var(--gray-50);
-  --border: var(--gray-200);
+  --border: var(--gray-100);
   --rule: var(--gray-100);
-  --control: var(--gray-300);
+  --control: var(--gray-200);
   --text: var(--gray-900);
   --muted: var(--gray-600);
 
   --accent: var(--raspberry-600);
+  --accent-hover: var(--raspberry-700);
   --accent-soft: var(--raspberry-50);
   --accent-track: var(--raspberry-200);
   --accent-ink: var(--raspberry-900);
@@ -50,47 +54,47 @@
   --negative: var(--red-600);
   --warning: var(--amber-800);
 
-  /* Pin status: each has its own mark, not just a colour (see MASTER.md) */
-  --status-draft-bg: var(--gray-50);        --status-draft-ink: var(--gray-700);
-  --status-scheduled-bg: var(--accent-soft); --status-scheduled-ink: var(--accent-ink);
-  --status-published-bg: var(--green-100);  --status-published-ink: var(--green-900);
-  --status-failed-bg: var(--red-100);       --status-failed-ink: var(--red-900);
-  --status-paused-bg: var(--amber-50);      --status-paused-ink: var(--amber-800);
+  /* Pin status: each has its own word and mark, not just a colour */
+  --status-draft-bg: var(--gray-50);         --status-draft-ink: var(--gray-700);
+  --status-scheduled-bg: var(--raspberry-100); --status-scheduled-ink: var(--raspberry-900);
+  --status-published-bg: var(--green-100);   --status-published-ink: var(--green-900);
+  --status-failed-bg: var(--red-100);        --status-failed-ink: var(--red-900);
 
-  --fs-title: var(--fs-32);
+  --fs-title: var(--fs-28);
   --fs-section: var(--fs-18);
-  --fs-kpi: var(--fs-24);
-  --fs-body: var(--fs-14);
-  --fs-small: var(--fs-12);
+  --fs-kpi: var(--fs-28);
+  --fs-body: var(--fs-15);
+  --fs-small: var(--fs-13);
+  --fs-label: 11px;
 
-  --gap: var(--space-24);
+  --gap: var(--space-20);
   --pad: var(--space-24);
-  --radius-card: var(--radius-8);
-  --radius-control: var(--radius-6);
+  --radius-card: var(--radius-24);
+  --radius-box: var(--radius-18);
+  --radius-control: var(--radius-14);
+  --shadow-float: 0 8px 28px rgba(22, 23, 26, .10), 0 1px 3px rgba(22, 23, 26, .06);
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
 }
 
 /* ---------- Component ---------- */
 :root {
-  --shell-sidebar-width: 230px;
-  --shell-topbar-height: 64px;
-  --nav-pitch: 40px;
-  --nav-active-bg: var(--accent-soft);
-  --nav-active-ink: var(--accent-ink);
+  --shell-sidebar-width: 248px;
+  --shell-topbar-height: 72px;
+  --nav-pitch: 42px;
+  --nav-active-bg: var(--raspberry-50);
+  --nav-active-ink: var(--raspberry-900);
 
-  --button-height: 32px;
-  --button-primary-bg: var(--gray-900);   /* near-black primary keeps the hue for data */
-  --button-primary-ink: var(--gray-0);
-  --button-secondary-bg: var(--surface);
-  --button-secondary-border: var(--control);
+  --button-height: 44px;
+  --button-small-height: 36px;
+  --button-primary-bg: var(--accent);
+  --button-primary-ink: #ffffff;
+  --button-secondary-bg: var(--gray-50);
 
-  --table-row-height: 45px;
+  --table-row-height: 56px;
 
-  --pin-ratio: 2 / 3;                     /* Pinterest 1000x1500 */
-  --pin-thumb-width: 40px;                /* in lists and calendar cells */
-  --pin-card-width: 160px;                /* in Studio variants and Today queue */
+  --pin-ratio: 2 / 3;      /* Pinterest 1000x1500 */
+  --pin-thumb-width: 44px;
 
-  --calendar-day-line: var(--rule);
-  --calendar-weekend-bg: var(--raised);
+  --calendar-day-line: var(--gray-100);
   --calendar-today-line: var(--accent);
 }
