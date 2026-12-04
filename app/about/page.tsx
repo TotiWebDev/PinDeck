@@ -7,7 +7,7 @@ import { Reveal } from "@/components/Reveal.tsx";
 import { Queue, type QPin, type QPlaced, type QSetup } from "./Queue.tsx";
 import { Faq } from "./Faq.tsx";
 
-export const metadata: Metadata = { title: "About · Boardcast", description: "Boardcast turns one blogger’s posts and article links into Pinterest pins. The owner ticks every pin before it is scheduled." };
+export const metadata: Metadata = { title: "About · Boardcast Studio", description: "Boardcast Studio turns one blogger’s posts and article links into Pinterest pins. The owner ticks every pin before it is scheduled." };
 // The sample queue is scheduled from "now", so the page is rebuilt hourly rather than frozen at build time.
 export const revalidate = 3600;
 
@@ -53,12 +53,12 @@ function sampleQueue(now: Date): QPlaced[] {
 }
 
 const FAQ = [
-  { q: "Who can use Boardcast?", a: "Only its owner. It runs one blog and one Pinterest account, behind a username and password. Nobody can sign up." },
+  { q: "Who can use Boardcast Studio?", a: "Only its owner. It runs one blog and one Pinterest account, behind a username and password. Nobody can sign up." },
   { q: "Does it ever publish without me?", a: "No. New posts get draft pins at most. A pin is scheduled only after the owner ticks it, and can be moved or unticked until its time." },
   { q: "What does Google Gemini see?", a: "The title and text of the article the pins are for, to draft pin titles, descriptions and image text. Nothing from Pinterest." },
   { q: "Can I disconnect Pinterest?", a: "Yes. Settings has “Disconnect and delete Pinterest data”, which deletes the token, boards, schedule and history at once. Access can also be removed in Pinterest’s own settings." },
   { q: "Where is the data kept?", a: "In the owner’s Supabase database and storage, run on Vercel, over HTTPS. Pinterest tokens stay on the server and never reach the browser." },
-  { q: "What if Pinterest rejects a pin?", a: "Boardcast tries again 15 and 30 minutes later. After that the pin shows on Today and in History with Pinterest’s message and a Retry button." },
+  { q: "What if Pinterest rejects a pin?", a: "Boardcast Studio tries again 15 and 30 minutes later. After that the pin shows on Today and in History with Pinterest’s message and a Retry button." },
 ];
 
 export default function About() {
@@ -69,7 +69,7 @@ export default function About() {
       <TopBar />
 
       <section className="hero" aria-labelledby="name">
-        <div className="tile name"><h1 id="name">Boardcast</h1></div>
+        <div className="tile name"><h1 id="name">Boardcast Studio</h1></div>
         <div className="tile shot wallcell shutter"><Wall /></div>
         <div className="tile shot studiocell"><StudioShot /></div>
         <div className="pair">
@@ -96,7 +96,7 @@ export default function About() {
       <section id="queue" className="tile ink queue" aria-labelledby="queue-h">
         <header data-reveal>
           <h2 id="queue-h">The queue</h2>
-          <p>A sample week. Tick one of the drafts at the bottom: Boardcast’s scheduler gives it a board and a free slot, never two pins of one article on the same board or the same day.</p>
+          <p>A sample week. Tick one of the drafts at the bottom: Boardcast Studio’s scheduler gives it a board and a free slot, never two pins of one article on the same board or the same day.</p>
         </header>
         <Queue setup={{ ...SETUP, nowIso: now.toISOString() }} placed={sampleQueue(now)} drafts={DRAFTS} />
       </section>

@@ -57,7 +57,7 @@ export async function disconnectPinterest() {
       pinterest_access_token: null, pinterest_refresh_token: null, pinterest_token_expires_at: null, pinterest_username: null,
     }).eq("id", 1));
     must(await db.from("boards").delete().not("id", "is", null));
-    return "Pinterest disconnected and its stored data deleted. Also remove Boardcast under Pinterest → Settings → Security and logins → Apps.";
+    return "Pinterest disconnected and its stored data deleted. Also remove Boardcast Studio under Pinterest → Settings → Security and logins → Apps.";
   });
 }
 

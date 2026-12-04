@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="shell">
       <aside className="side">
-        <Link href="/" className="brand"><Mark />Boardcast</Link>
+        <Link href="/" className="brand"><Mark />Boardcast Studio</Link>
         <Link href="/create" className="btn primary create"><Icon name="plus" />Create pins</Link>
         <Nav review={review} />
         <div className="foot">

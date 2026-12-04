@@ -3,7 +3,7 @@ import "../site.css";
 import { Footer, HistoryShot, SettingsShot, StoredShot, TopBar, Wall } from "@/components/site.tsx";
 import { Reveal } from "@/components/Reveal.tsx";
 
-export const metadata: Metadata = { title: "Privacy policy · Boardcast" };
+export const metadata: Metadata = { title: "Privacy policy · Boardcast Studio" };
 
 // Public page (see proxy.ts): Pinterest's app review needs a reachable privacy policy URL.
 export default function Privacy() {
@@ -17,8 +17,8 @@ export default function Privacy() {
       <section className="doc-head" aria-labelledby="title">
         <div className="tile name">
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            <h1 id="title">Boardcast privacy policy</h1>
-            <p className="large measure">Boardcast is a private tool for one blog and one Pinterest account. It collects nothing from visitors or other Pinterest users.</p>
+            <h1 id="title">Boardcast Studio privacy policy</h1>
+            <p className="large measure">Boardcast Studio is a private tool for one blog and one Pinterest account. It collects nothing from visitors or other Pinterest users.</p>
           </div>
           <nav aria-label="On this page">
             <ul className="contents">
@@ -35,7 +35,7 @@ export default function Privacy() {
         <div className="col">
           <section className="tile" aria-labelledby="who" data-reveal>
             <h2 id="who">Who this covers</h2>
-            <p className="measure">Boardcast is a private, single-user tool. It is run by the owner of {blogLink ?? "the connected blog"} to publish pins for their own articles on their own Pinterest account. Nobody else can sign up or log in.</p>
+            <p className="measure">Boardcast Studio is a private, single-user tool. It is run by the owner of {blogLink ?? "the connected blog"} to publish pins for their own articles on their own Pinterest account. Nobody else can sign up or log in.</p>
             <p className="small" style={{ color: "var(--soft)" }}>Last updated 4 December 2026</p>
           </section>
           <section className="tile" aria-labelledby="security" data-reveal>
@@ -46,7 +46,7 @@ export default function Privacy() {
 
         <section className="tile ink seven" aria-labelledby="use" data-reveal>
           <h2 id="use">How it is used</h2>
-          <p className="measure">Only to design, schedule and publish pins that link to the owner’s own articles, and to show what has been published. A pin is published only after the owner ticks it. Boardcast does not read other people’s pins or boards, follow, comment, message, or create ads. Data is never sold, rented or used for advertising.</p>
+          <p className="measure">Only to design, schedule and publish pins that link to the owner’s own articles, and to show what has been published. A pin is published only after the owner ticks it. Boardcast Studio does not read other people’s pins or boards, follow, comment, message, or create ads. Data is never sold, rented or used for advertising.</p>
           <HistoryShot />
         </section>
 

@@ -22,7 +22,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         {s.pinterest_username ? (
           <form action={disconnectPinterest} className="row">
             <Submit pending="Disconnecting…" className="btn danger">Disconnect and delete Pinterest data</Submit>
-            <span className="small muted">Deletes the token, your boards, all scheduled pins and the publishing history from Boardcast. Your drafted pins stay.</span>
+            <span className="small muted">Deletes the token, your boards, all scheduled pins and the publishing history from Boardcast Studio. Your drafted pins stay.</span>
           </form>
         ) : null}
         <span className="small muted">Publishing to {process.env.PINTEREST_API_BASE?.includes("sandbox") ? "the Pinterest sandbox (Trial access: pins are visible only to you)" : "Pinterest"}.</span>

@@ -48,7 +48,7 @@ export default async function Create({ searchParams }: { searchParams: Promise<{
           </div>
           <div className="box row small" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
             <Icon name="image" />
-            <span>Boardcast reads each page’s title, text and <strong>every photo in it</strong>. Next you choose the photo for each pin, check the words, and nothing is scheduled until you confirm it.</span>
+            <span>Boardcast Studio reads each page’s title, text and <strong>every photo in it</strong>. Next you choose the photo for each pin, check the words, and nothing is scheduled until you confirm it.</span>
           </div>
           <div><Submit className="btn primary" pending="Reading pages and writing pins…"><Icon name="spark" />Add articles</Submit></div>
         </form>

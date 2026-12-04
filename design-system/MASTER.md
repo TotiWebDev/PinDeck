@@ -4,7 +4,7 @@ Source of truth for every screen. Tokens live in [`tokens.css`](tokens.css) (pri
 
 ## Idea
 
-Boardcast is a work tool full of pictures: pins are colourful 2:3 images. The look is a **pinboard**: white rounded cards on a pale grey ground, grey filled controls, pill buttons, masonry grids of article photos. Raspberry (`#b8336a`) is the one main action (Create pins, Save, Add to schedule) and the selected state (active nav, chosen photo, current step). It is our own brand colour, never Pinterest's red or logo.
+Boardcast Studio is a work tool full of pictures: pins are colourful 2:3 images. The look is a **pinboard**: white rounded cards on a pale grey ground, grey filled controls, pill buttons, masonry grids of article photos. Raspberry (`#b8336a`) is the one main action (Create pins, Save, Add to schedule) and the selected state (active nav, chosen photo, current step). It is our own brand colour, never Pinterest's red or logo.
 
 Signature elements: **the pin as the unit of everything** (real 2:3 renders in lists, calendar and editor) and **the four steps to publication** (`components/Steps.tsx`): Add an article → Pick photos and words → Choose boards and times → Confirm and schedule.
 

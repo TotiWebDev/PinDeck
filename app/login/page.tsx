@@ -6,7 +6,7 @@ import { Mark } from "@/components/Mark.tsx";
 import { Wall } from "@/components/site.tsx";
 import { login } from "@/app/actions.ts";
 
-export const metadata: Metadata = { title: "Log in · Boardcast" };
+export const metadata: Metadata = { title: "Log in · Boardcast Studio" };
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
@@ -16,7 +16,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <div className="tile shot" style={{ padding: 0 }}><Wall /></div>
         <div className="right">
           <form action={login} className="tile">
-            <Link href="/about" className="brandline"><Mark />Boardcast</Link>
+            <Link href="/about" className="brandline"><Mark />Boardcast Studio</Link>
             <div>
               <h1>Welcome back</h1>
               <p className="small" style={{ color: "var(--soft)", marginTop: 8 }}>Pins for one blog, scheduled by its owner.</p>
@@ -26,7 +26,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <label>Password<input type="password" name="password" required autoComplete="current-password" /></label>
             <Submit>Log in</Submit>
             <p className="small" style={{ color: "var(--soft)", textAlign: "center" }}>
-              Not the owner? Boardcast is a private tool. <Link className="text-link" href="/about">What it does</Link> · <Link className="text-link" href="/privacy">Privacy</Link>
+              Not the owner? Boardcast Studio is a private tool. <Link className="text-link" href="/about">What it does</Link> · <Link className="text-link" href="/privacy">Privacy</Link>
             </p>
           </form>
         </div>

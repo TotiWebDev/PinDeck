@@ -76,7 +76,7 @@ export function Queue({ setup, placed: initial, drafts }: { setup: QSetup; place
                   <p>{draft
                     ? "A draft. It has no board and no time, and Pinterest never sees it until it is ticked."
                     : done ? "Published to Pinterest at its slot and logged in History with its Pinterest link."
-                    : "Ticked by the owner. Boardcast publishes it at this time unless it is moved or unticked."}</p>
+                    : "Ticked by the owner. Boardcast Studio publishes it at this time unless it is moved or unticked."}</p>
                   <dl>
                     <dt>Links to</dt><dd>{post.url}</dd>
                     <dt>Article</dt><dd>{post.title}</dd>

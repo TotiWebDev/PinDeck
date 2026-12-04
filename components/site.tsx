@@ -6,9 +6,9 @@ import { Mark } from "@/components/Mark.tsx";
 export function TopBar({ action = { href: "/login", label: "Log in" } }: { action?: { href: string; label: string } }) {
   return (
     <header className="topbar">
-      <Link href="/about" className="tile logo tile-link" aria-label="Boardcast, about"><span><Mark /></span></Link>
+      <Link href="/about" className="tile logo tile-link" aria-label="Boardcast Studio, about"><span><Mark /></span></Link>
       <div className="tile ground links">
-        <Link href="/about">Boardcast</Link>
+        <Link href="/about">Boardcast Studio</Link>
         <nav aria-label="Sections">
           <Link className="text-link" href="/about#how">How it works</Link>
           <Link className="text-link" href="/about#queue">Queue</Link>
@@ -27,7 +27,7 @@ export function Footer() {
     <footer className="foot" data-reveal>
       <div className="tile ground f-say">
         <p className="large">A private tool for one blog and one Pinterest account.</p>
-        <p className="small">© {new Date().getFullYear()} Boardcast. Not affiliated with or endorsed by Pinterest.</p>
+        <p className="small">© {new Date().getFullYear()} Boardcast Studio. Not affiliated with or endorsed by Pinterest.</p>
       </div>
       <div className="tile ground f-nav">
         <h2 className="small" style={{ fontSize: "var(--t-body)", letterSpacing: 0, fontWeight: 600 }}>Pages</h2>
@@ -47,7 +47,7 @@ export function Footer() {
           ? <a className="text-link large" href={blog}>{blog.replace(/^https?:\/\//, "")}</a>
           : <Link className="text-link large" href="/privacy#contact">Contact details</Link>}
       </div>
-      <div className="tile ink f-word" aria-hidden="true"><span>Boardcast</span></div>
+      <div className="tile ink f-word" aria-hidden="true"><span>Boardcast Studio</span></div>
       <Link href="/login" className="tile accent f-go tile-link">
         <span className="large">Owner’s way in</span>
         <Arrow size={56} />
@@ -64,7 +64,7 @@ export function Arrow({ size }: { size: number }) {
   );
 }
 
-/* ---------- Pins, drawn the way Boardcast's fallback template lays them out ---------- */
+/* ---------- Pins, drawn the way Boardcast Studio's fallback template lays them out ---------- */
 
 type Art = "rooftops" | "tram" | "temple" | "sea" | "market" | "bridge";
 export type SamplePin = { title: string; bg: string; ink: string; art: string; scene: Art };
@@ -141,7 +141,7 @@ function Scene({ kind, ink }: { kind: Art; ink: string }) {
 export function Wall() {
   const cols = [0, 1, 2, 3].map((c) => [0, 1, 2].map((i) => SAMPLE_PINS[(c * 2 + i) % SAMPLE_PINS.length]));
   return (
-    <div className="wall" data-ui role="img" aria-label="A board of pins made by Boardcast for travel articles: the 28 tram, 48 hours in Porto, Kyoto on ¥5,000 a day and others">
+    <div className="wall" data-ui role="img" aria-label="A board of pins made by Boardcast Studio for travel articles: the 28 tram, 48 hours in Porto, Kyoto on ¥5,000 a day and others">
       {cols.map((col, c) => (
         <div className="col" key={c} aria-hidden="true">
           {[...col, ...col].map((p, i) => <Pin key={i} pin={p} />)}
@@ -151,7 +151,7 @@ export function Wall() {
   );
 }
 
-/** History, as Boardcast keeps it: each published pin with its Pinterest pin ID. */
+/** History, as Boardcast Studio keeps it: each published pin with its Pinterest pin ID. */
 export function HistoryShot() {
   const rows: [string, string, string, number][] = [
     ["48 hours in Porto", "Portugal travel", "1042 3317 8820", 1],
@@ -159,7 +159,7 @@ export function HistoryShot() {
     ["Porto’s best viewpoints", "City breaks", "1042 3318 0071", 3],
   ];
   return (
-    <ol className="history" data-ui aria-label="History, as Boardcast keeps it: each published pin with its Pinterest pin ID">
+    <ol className="history" data-ui aria-label="History, as Boardcast Studio keeps it: each published pin with its Pinterest pin ID">
       {rows.map(([t, b, id, i]) => (
         <li key={id}>
           <span className="thumb" aria-hidden="true"><Pin pin={SAMPLE_PINS[i]} /></span>
@@ -181,7 +181,7 @@ export function StoredShot() {
     ["Pins it created", "23 Pinterest pin IDs, for History"],
   ];
   return (
-    <dl className="stored" data-ui aria-label="What Boardcast stores about the Pinterest account">
+    <dl className="stored" data-ui aria-label="What Boardcast Studio stores about the Pinterest account">
       {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
     </dl>
   );
@@ -194,7 +194,7 @@ export function SettingsShot() {
       <b>Pinterest</b>
       <span>Connected as <strong>@yourname</strong> · token renews automatically.</span>
       <span className="btnish">Disconnect and delete Pinterest data</span>
-      <span className="note">Deletes the token, your boards, all scheduled pins and the publishing history from Boardcast. Your drafted pins stay.</span>
+      <span className="note">Deletes the token, your boards, all scheduled pins and the publishing history from Boardcast Studio. Your drafted pins stay.</span>
     </div>
   );
 }

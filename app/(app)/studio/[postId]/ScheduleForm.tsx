@@ -44,7 +44,7 @@ export function ScheduleForm({ action, postId, postUrl, pins, boards, tz, slot, 
           <fieldset className="card pad">
             <legend className="sr">Boards</legend>
             <div className="card-head" style={{ marginBottom: 6 }}><h2>Which boards?</h2></div>
-            <p className="small muted" style={{ marginBottom: 14 }}>Each pin goes to a different board. Tick none and Boardcast picks the best fits.</p>
+            <p className="small muted" style={{ marginBottom: 14 }}>Each pin goes to a different board. Tick none and Boardcast Studio picks the best fits.</p>
             <div className="grid2" style={{ gap: 8, gridTemplateColumns: "repeat(auto-fill,minmax(250px,1fr))" }}>
               {boards.map((b) => (
                 <label key={b.id} className="box check" style={{ padding: "12px 14px", alignItems: "center", background: chosen.has(b.id) ? "var(--accent-soft)" : undefined }}>

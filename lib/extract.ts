@@ -77,7 +77,7 @@ export function checkUrl(raw: string): URL {
 
 export async function fetchPage(raw: string): Promise<Page> {
   const u = checkUrl(raw);
-  const res = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Boardcast/1.0)", Accept: "text/html" } });
+  const res = await fetch(u, { redirect: "follow", signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Mozilla/5.0 (compatible; Boardcast Studio/1.0)", Accept: "text/html" } });
   if (!res.ok) throw new Error(`${u.hostname} answered ${res.status}`);
   if (!(res.headers.get("content-type") ?? "").includes("html")) throw new Error(`${u.href} is not a web page`);
   const page = parsePage((await res.text()).slice(0, 3_000_000), res.url || u.href);
