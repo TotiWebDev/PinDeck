@@ -35,7 +35,8 @@ Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini
 4. **Deploy** to Vercel with the same environment variables, and set `APP_URL` to the deployed URL.
 5. **Cron.** Edit and run `supabase/cron.sql`. It calls `/api/cron/tick` every 5 minutes.
 6. **Pinterest app.** Create the app at developers.pinterest.com:
-   - Redirect URI: `https://YOUR-APP/api/pinterest/callback`
+   - Redirect URI: `https://YOUR-APP/api/pinterest/callback`, exactly as `APP_URL` spells it (same `https`, same `www` or not, no trailing slash). Pinterest refuses a redirect URI that redirects anywhere else, and Vercel redirects between the `www` and bare domain.
+   - App name: at least 3 Latin letters or digits, and no "Pinterest" ("Boardcast" is fine).
    - Website: `https://YOUR-APP/about`, privacy policy: `https://YOUR-APP/privacy`
    - While on Trial access, set `PINTEREST_API_BASE=https://api-sandbox.pinterest.com/v5`. Sandbox pins are visible only to you.
    - Quickest test: paste the sandbox token from your app page into `PINTEREST_ACCESS_TOKEN` (no Connect needed). Sandbox has its own empty boards: create some on the Boards page.
