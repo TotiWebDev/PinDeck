@@ -6,7 +6,7 @@ import { checkLogin, COOKIE, isValidSession, sessionToken } from "@/lib/auth.ts"
 import { db, getSettings, must, type Box } from "@/lib/db.ts";
 import { cleanBoxes } from "@/lib/boxes.ts";
 import { importPosts, importUrls, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
-import { createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
+import { boardsSynced, createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 import { BUILT_IN } from "@/lib/styles.ts";
 
@@ -49,7 +49,7 @@ export async function syncWordPress() {
 }
 
 export async function syncPinterestBoards() {
-  await run("/boards", async () => { await fetchUsername(); return `${await syncBoards()} boards synced from Pinterest.`; });
+  await run("/boards", async () => { await fetchUsername(); return boardsSynced(await syncBoards()); });
 }
 
 /** Deletes everything stored from Pinterest: tokens, username, boards, and (by cascade) every schedule and the publishing history. Drafted pins stay. */

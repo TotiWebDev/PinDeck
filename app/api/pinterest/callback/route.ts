@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { COOKIE, isValidSession } from "@/lib/auth.ts";
-import { exchangeCode, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
+import { boardsSynced, exchangeCode, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     await exchangeCode(code);
     const user = await fetchUsername();
     const n = await syncBoards();
-    return back("ok=" + encodeURIComponent(`Connected as @${user}; ${n} boards synced.`));
+    return back("ok=" + encodeURIComponent(`Connected as @${user}. ${boardsSynced(n)}`));
   } catch (e) {
     return back("error=" + encodeURIComponent(e instanceof Error ? e.message : String(e)));
   }

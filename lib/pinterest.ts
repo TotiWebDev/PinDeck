@@ -82,6 +82,10 @@ export async function syncBoards(): Promise<number> {
   return all.length;
 }
 
+/** "N boards synced", plus why it can be 0: Trial access uses the sandbox, whose boards are separate from your real ones. */
+export const boardsSynced = (n: number) =>
+  `${n} boards synced from Pinterest.${!n && API().includes("sandbox") ? " The sandbox (Trial access) starts with no boards and can't see your real ones: create a board below." : ""}`;
+
 export const createBoard = (name: string) =>
   api<{ id: string }>("/boards", { method: "POST", body: JSON.stringify({ name, privacy: "PUBLIC" }) });
 
