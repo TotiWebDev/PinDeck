@@ -109,6 +109,7 @@ export default function About() {
               <summary>Read your boards</summary>
               <dl>
                 <dt>To list the owner’s boards, so each pin can go to one that fits.</dt><dd>boards:read</dd>
+                <dt>Secret boards too, so the owner can pin to them.</dt><dd>boards:read_secret</dd>
                 <dt>Used when Pinterest is connected and when Boards are synced.</dt><dd>On request</dd>
               </dl>
             </details>
@@ -123,6 +124,7 @@ export default function About() {
               <dl>
                 <dt>Only pins the owner ticked, each at the time it was given.</dt><dd>pins:write</dd>
                 <dt>Pinterest requires it alongside pins:write to create a pin; the app reads no pins.</dt><dd>pins:read</dd>
+                <dt>The same, for pins on the owner’s secret boards.</dt><dd>pins:write_secret, pins:read_secret</dd>
                 <dt>Each pin links to the owner’s own article.</dt><dd>One per slot</dd>
               </dl>
             </details>

@@ -5,8 +5,9 @@ const API = () => (process.env.PINTEREST_API_BASE?.trim() || "https://api.pinter
 // Sandbox tokens come from the sandbox host (Pinterest sandbox docs), so the token URL follows the API base.
 const TOKEN_URL = () => `${API()}/oauth/token`;
 // Only what the app calls: list/create boards, create pins, read the username
-// pins:read too: Pinterest refuses POST /pins without it
-export const SCOPES = "boards:read,boards:write,pins:read,pins:write,user_accounts:read";
+// pins:read too: Pinterest refuses POST /pins without it. *_secret: list secret boards and pin to them.
+// boards:write_secret is left out: the app only ever creates public boards.
+export const SCOPES = "boards:read,boards:read_secret,boards:write,pins:read,pins:read_secret,pins:write,pins:write_secret,user_accounts:read";
 export const redirectUri = () => `${process.env.APP_URL}/api/pinterest/callback`;
 
 export function authorizeUrl(state: string): string {
@@ -69,7 +70,7 @@ export async function syncBoards(): Promise<number> {
   let bookmark: string | undefined;
   const all: { id: string; name: string; description?: string }[] = [];
   do {
-    const q = new URLSearchParams({ page_size: "250", ...(bookmark ? { bookmark } : {}) });
+    const q = new URLSearchParams({ page_size: "250", privacy: "PUBLIC_AND_SECRET", ...(bookmark ? { bookmark } : {}) });
     const page = await api<{ items: typeof all; bookmark?: string }>(`/boards?${q}`);
     all.push(...page.items);
     bookmark = page.bookmark ?? undefined;
