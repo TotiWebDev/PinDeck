@@ -1,7 +1,7 @@
 import type { Box } from "./db.ts";
 
 const KINDS = ["image", "headline", "subline", "tagline", "text", "url", "panel"] as const;
-const FONTS = ["sans", "soft", "marker", "serif", "bubble", "brush", "script", "montserrat", "poppins", "cormorant", "lobster", "caveat", "bebas", "abril", "archivo", "brand"] as const;
+const FONTS = ["sans", "soft", "marker", "serif", "bubble", "brush", "script", "montserrat", "poppins", "cormorant", "lobster", "caveat", "quicksand", "bebas", "abril", "archivo", "brand"] as const;
 const COLOR = /^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(,\s*[\d.]+\s*)?\))$/i;
 const SHADOW = /^[\d\s.pxrgba(),#a-f-]{1,80}$/i;
 const num = (v: unknown, min: number, max: number) => (typeof v === "number" && isFinite(v) ? Math.round(Math.min(max, Math.max(min, v)) * 100) / 100 : undefined);

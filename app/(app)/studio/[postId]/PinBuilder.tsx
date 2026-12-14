@@ -14,6 +14,8 @@ import "@fontsource/cormorant-garamond/700.css";
 import "@fontsource/lobster/400.css";
 import "@fontsource/caveat/400.css";
 import "@fontsource/caveat/700.css";
+import "@fontsource/quicksand/400.css";
+import "@fontsource/quicksand/700.css";
 import "@fontsource/bebas-neue/400.css";
 import "@fontsource/abril-fatface/400.css";
 import "@fontsource/archivo-black/400.css";
@@ -44,8 +46,8 @@ type Props = {
 const SWATCHES = ["#ffffff", "#111827", "#1f4d4a", "#3d8f95", "#c07f86", "#b8336a", "#f4f1ec", "#e8c26a"];
 const NAMES: Record<Box["kind"], string> = { image: "Photo", headline: "Headline", subline: "Subline", tagline: "Tagline", text: "Text", url: "Website", panel: "Shape" };
 const FONT_NAMES: Record<keyof typeof FONTS, string> = { sans: "Clean sans", soft: "Soft serif", marker: "Marker", serif: "Italic serif", bubble: "Bubbly", brush: "Brush script", script: "Round script",
-  montserrat: "Montserrat", poppins: "Poppins", cormorant: "Cormorant", lobster: "Lobster", caveat: "Caveat handwriting", bebas: "Bebas tall caps", abril: "Abril bold serif", archivo: "Archivo black", brand: "Brand font" };
-const GROUPS = ["Sans", "Serif", "Script", "Display", "Brand"] as const;
+  montserrat: "Montserrat", poppins: "Poppins", cormorant: "Cormorant", lobster: "Lobster", caveat: "Caveat handwriting", quicksand: "Quicksand", bebas: "Bebas tall caps", abril: "Abril bold serif", archivo: "Archivo black", brand: "Brand font" };
+const GROUPS = ["Favourites", "Sans", "Serif", "Script", "Display", "Brand"] as const;
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 const OFFSET = /^\s*-?[\d.]+px\s+-?[\d.]+px\s+0(px)?\s+/;
 const SNAP = 10;
