@@ -12,6 +12,8 @@ export type PlanInput = {
   slots: string[];
   dailyCap: number;
   minGapDays: number;
+  /** Days before a board may get the same post again; 0 or unset = never. */
+  boardRepeatDays?: number;
   from: Date;
   /** "Pick a time" / "Publish now": the first pin goes out exactly then. */
   firstAt?: Date;
@@ -21,7 +23,8 @@ export type Placement = { pinId: string; boardId: string; at: Date };
 
 /**
  * Spread pins across boards and open slots:
- * one board per pin (never a board that already has this post), at most `dailyCap` pins a day,
+ * one board per pin (a board without this post first; once all have it, the board that got it longest ago,
+ * at least `boardRepeatDays` after its last pin of the post), at most `dailyCap` pins a day,
  * at most board.dailyCap per board a day, one pin per slot, and pins of the same post
  * at least `minGapDays` apart. Pins that cannot be placed are left out of the result.
  */
@@ -30,14 +33,19 @@ export function plan(input: PlanInput): Placement[] {
   const busy: Busy[] = [...input.existing];
   const out: Placement[] = [];
   const slots = [...input.slots].sort();
-  const horizon = input.horizonDays ?? 90;
+  const horizon = input.horizonDays ?? 365;
+  const repeat = input.boardRepeatDays ?? 0;
 
   for (const pin of input.pins) {
-    const used = new Set(busy.filter((b) => b.postId === pin.postId).map((b) => b.boardId));
-    const board = input.boards.find((b) => !used.has(b.id) && b.dailyCap >= 1);
+    const same = busy.filter((b) => b.postId === pin.postId);
+    const last = (id: string) => Math.max(...same.filter((b) => b.boardId === id).map((b) => b.at.getTime())); // -Infinity if unused
+    const open = input.boards.filter((b) => b.dailyCap >= 1);
+    const board = open.find((b) => last(b.id) === -Infinity)
+      ?? (repeat > 0 ? [...open].sort((a, b) => last(a.id) - last(b.id))[0] : undefined);
     if (!board) continue;
+    const boardDays = same.filter((b) => b.boardId === board.id).map((b) => localDate(b.at, tz));
 
-    if (input.firstAt && out.length === 0) {
+    if (input.firstAt && out.length === 0 && !boardDays.some((d) => Math.abs(dayDiff(d, localDate(input.firstAt!, tz))) < repeat)) {
       const p = { pinId: pin.id, boardId: board.id, at: input.firstAt };
       out.push(p);
       busy.push({ boardId: board.id, postId: pin.postId, at: p.at });
@@ -51,6 +59,7 @@ export function plan(input: PlanInput): Placement[] {
     for (let i = 0; i <= horizon && !placed; i++) {
       const day = addDays(start, i);
       if (postDays().some((d) => Math.abs(dayDiff(d, day)) < minGapDays)) continue;
+      if (boardDays.some((d) => Math.abs(dayDiff(d, day)) < repeat)) continue;
       const onDay = busy.filter((b) => localDate(b.at, tz) === day);
       if (onDay.length >= input.dailyCap) continue;
       if (onDay.filter((b) => b.boardId === board.id).length >= board.dailyCap) continue;

@@ -7,7 +7,7 @@ export const db = createClient(process.env.SUPABASE_URL || "https://missing-supa
 });
 
 export type Settings = {
-  tz: string; slots: string[]; daily_cap: number; min_gap_days: number; pins_per_post: number;
+  tz: string; slots: string[]; daily_cap: number; min_gap_days: number; board_repeat_days: number; pins_per_post: number;
   autopilot: boolean; voice: string; pinterest_username: string | null;
   pinterest_access_token: string | null; pinterest_refresh_token: string | null;
   pinterest_token_expires_at: string | null; wp_last_sync: string | null;

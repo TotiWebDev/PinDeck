@@ -84,6 +84,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <div className="row" style={{ alignItems: "flex-end" }}>
           <label className="field">Max pins a day<input name="daily_cap" type="number" min={1} max={50} defaultValue={s.daily_cap} /></label>
           <label className="field">Days between pins of one post<input name="min_gap_days" type="number" min={0} max={60} defaultValue={s.min_gap_days} /></label>
+          <label className="field">Days before a board repeats an article (0 = never)<input name="board_repeat_days" type="number" min={0} max={365} defaultValue={s.board_repeat_days ?? 30} /></label>
           <label className="field">Pins per post<input name="pins_per_post" type="number" min={1} max={10} defaultValue={s.pins_per_post} /></label>
         </div>
         <label className="box check"><input type="checkbox" name="autopilot" defaultChecked={s.autopilot} />Auto-draft: when a new WordPress post is published, draft its pins for me to review. Nothing is published until I schedule it.</label>

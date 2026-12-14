@@ -34,8 +34,8 @@ export function ScheduleForm({ action, postId, postUrl, pins, boards, tz, slot, 
                 <label key={p.id} className="check" style={{ flexDirection: "column", gap: 8, opacity: p.live ? 0.55 : 1 }}>
                   <img className="pinimg" src={p.src} alt="" style={{ outline: picked.has(p.id) ? "3px solid var(--accent)" : "none", outlineOffset: 2 }} />
                   <span className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
-                    <input type="checkbox" name="pin_ids" value={p.id} checked={picked.has(p.id)} disabled={p.live} onChange={(e) => setPicked(toggle(picked, p.id, e.target.checked))} />
-                    <span className="small"><strong>Pin {i + 1}</strong>{p.live ? " · already scheduled" : ""}<br /><span className="muted">{p.headline}</span></span>
+                    <input type="checkbox" name="pin_ids" value={p.id} checked={picked.has(p.id)} onChange={(e) => setPicked(toggle(picked, p.id, e.target.checked))} />
+                    <span className="small"><strong>Pin {i + 1}</strong>{p.live ? " · scheduled before, tick to push again" : ""}<br /><span className="muted">{p.headline}</span></span>
                   </span>
                 </label>
               ))}
@@ -44,7 +44,7 @@ export function ScheduleForm({ action, postId, postUrl, pins, boards, tz, slot, 
           <fieldset className="card pad">
             <legend className="sr">Boards</legend>
             <div className="card-head" style={{ marginBottom: 6 }}><h2>Which boards?</h2></div>
-            <p className="small muted" style={{ marginBottom: 14 }}>Each pin goes to a different board. Tick none and Boardcast Studio picks the best fits.</p>
+            <p className="small muted" style={{ marginBottom: 14 }}>Boards without this article go first; a board gets it again only after your repeat gap in Settings. Tick none and Boardcast Studio picks the best fits.</p>
             <div className="grid2" style={{ gap: 8, gridTemplateColumns: "repeat(auto-fill,minmax(250px,1fr))" }}>
               {boards.map((b) => (
                 <label key={b.id} className="box check" style={{ padding: "12px 14px", alignItems: "center", background: chosen.has(b.id) ? "var(--accent-soft)" : undefined }}>

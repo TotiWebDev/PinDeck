@@ -320,8 +320,8 @@ export async function schedule(form: FormData) {
     const r = await schedulePins(pinIds, mode, at, form.getAll("board_ids").map(String));
     if (mode === "now") await publishDue();
     const why = !r.boards ? "there is no active board: sync or add boards on the Boards page"
-      : r.boardsFull ? `this article already has a pin on ${r.boards === 1 ? "the only board" : `all ${r.boards} boards`} you can use, and each board gets one pin per article. Add a board on the Boards page, or tick another one`
-      : "no free slot in the next 90 days under your daily limits";
+      : r.boardsFull ? `this article already has a pin on ${r.boards === 1 ? "the only board" : `all ${r.boards} boards`} you can use, and repeats on a board are off. Set “Days before a board repeats an article” in Settings, add a board, or tick another one`
+      : "no free slot in the next year under your daily limits and gaps";
     return `${r.placed} pins scheduled.${r.unplaced ? ` ${r.unplaced} could not be placed: ${why}.` : ""}`;
   });
 }
@@ -394,7 +394,7 @@ export async function saveSettings(form: FormData) {
     const slots = list(form, "slots");
     if (!slots.length || !slots.every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw new Error("Times must look like 08:00, 12:30.");
     must(await db.from("settings").update({
-      tz, slots, daily_cap: int(form, "daily_cap", 1, 50), min_gap_days: int(form, "min_gap_days", 0, 60),
+      tz, slots, daily_cap: int(form, "daily_cap", 1, 50), min_gap_days: int(form, "min_gap_days", 0, 60), board_repeat_days: int(form, "board_repeat_days", 0, 365),
       pins_per_post: int(form, "pins_per_post", 1, 10), autopilot: form.get("autopilot") === "on", voice: str(form, "voice", 1000),
       brand_colors: [...new Set(list(form, "brand_colors").map((c) => c.toLowerCase()))].filter((c) => HEX.test(c)).slice(0, 12),
     }).eq("id", 1));
