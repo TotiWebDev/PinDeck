@@ -124,7 +124,7 @@ export default async function Studio({ params, searchParams }: { params: Promise
         }))}
         pins={pins.map((p) => ({ id: p.id, src: pinImagePath(p), status: status(p), href: `${base}?pin=${p.id}` }))}
         scheduleHref={`${base}?step=schedule`} drafts={pins.filter((p) => !live.has(p.id)).length}
-        styles={templates.map((t) => ({ id: t.id, name: t.name, boxes: t.boxes, background_url: t.background_url }))}
+        styles={templates.map((t) => ({ id: t.id, name: t.name, boxes: t.boxes, background_url: t.background_url, font_url: t.font_url }))}
         others={others} used={used} brand={s.brand_colors ?? []}
       />
     </>

@@ -297,8 +297,13 @@ export async function addBrandColor(color: string): Promise<string[]> {
 }
 
 export async function deletePin(form: FormData) {
-  await run(`/studio/${str(form, "post_id", 64)}`, async () => {
-    must(await db.from("pins").delete().eq("id", str(form, "pin_id", 64)));
+  const base = `/studio/${str(form, "post_id", 64)}`, id = str(form, "pin_id", 64), keep = str(form, "keep", 64);
+  // stay on the pin that was open, unless that is the one going away
+  await run(keep && keep !== id ? `${base}?pin=${keep}` : base, async () => {
+    // deleting would silently cancel a schedule (or drop a published pin from History): unschedule first
+    const live = must(await db.from("schedules").select("id").eq("pin_id", id).neq("status", "failed").limit(1));
+    if (live.length) throw new Error("This pin is scheduled or published. Unschedule it first, then delete it.");
+    must(await db.from("pins").delete().eq("id", id));
     return "Pin deleted.";
   });
 }

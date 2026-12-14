@@ -5,6 +5,18 @@ import "@fontsource/playfair-display/700-italic.css";
 import "@fontsource/chewy/400.css";
 import "@fontsource/kaushan-script/400.css";
 import "@fontsource/pacifico/400.css";
+import "@fontsource/montserrat/400.css";
+import "@fontsource/montserrat/700.css";
+import "@fontsource/poppins/400.css";
+import "@fontsource/poppins/700.css";
+import "@fontsource/cormorant-garamond/400.css";
+import "@fontsource/cormorant-garamond/700.css";
+import "@fontsource/lobster/400.css";
+import "@fontsource/caveat/400.css";
+import "@fontsource/caveat/700.css";
+import "@fontsource/bebas-neue/400.css";
+import "@fontsource/abril-fatface/400.css";
+import "@fontsource/archivo-black/400.css";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Box } from "@/lib/db.ts";
@@ -16,7 +28,7 @@ import { snapMove, snapResize } from "@/lib/snap.ts";
 import { over, parse, ratio, type RGBA } from "@/lib/contrast.ts";
 import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, saveTemplate as saveTemplateForm, applyStyleToAll, deletePin, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
 
-type Style = { id: string; name: string; boxes: Box[]; background_url: string | null };
+type Style = { id: string; name: string; boxes: Box[]; background_url: string | null; font_url?: string | null };
 type Other = { id: string; title: string; photos: string[] };
 type Tpl = { id: string; name: string; active: boolean; background_url: string | null; font_url: string | null };
 type Props = {
@@ -31,7 +43,9 @@ type Props = {
 
 const SWATCHES = ["#ffffff", "#111827", "#1f4d4a", "#3d8f95", "#c07f86", "#b8336a", "#f4f1ec", "#e8c26a"];
 const NAMES: Record<Box["kind"], string> = { image: "Photo", headline: "Headline", subline: "Subline", tagline: "Tagline", text: "Text", url: "Website", panel: "Shape" };
-const FONT_NAMES: Record<keyof typeof FONTS, string> = { sans: "Clean sans", soft: "Soft serif", marker: "Marker", serif: "Italic serif", bubble: "Bubbly", brush: "Brush script", script: "Round script" };
+const FONT_NAMES: Record<keyof typeof FONTS, string> = { sans: "Clean sans", soft: "Soft serif", marker: "Marker", serif: "Italic serif", bubble: "Bubbly", brush: "Brush script", script: "Round script",
+  montserrat: "Montserrat", poppins: "Poppins", cormorant: "Cormorant", lobster: "Lobster", caveat: "Caveat handwriting", bebas: "Bebas tall caps", abril: "Abril bold serif", archivo: "Archivo black", brand: "Brand font" };
+const GROUPS = ["Sans", "Serif", "Script", "Display", "Brand"] as const;
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 const OFFSET = /^\s*-?[\d.]+px\s+-?[\d.]+px\s+0(px)?\s+/;
 const SNAP = 10;
@@ -132,6 +146,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   const drag = useRef<{ i: number; mode: string; x: number; y: number; b: Box } | null>(null);
 
   const style = p.styles.find((s) => s.id === styleId);
+  const [fontPick, setFontPick] = useState<string>(); // brand font picked for upload (template editor), previewed before Save
+  const brandUrl = p.tpl ? fontPick ?? p.tpl.font_url : style?.font_url;
   const base = style?.boxes.length ? style.boxes : FALLBACK;
   const edited = JSON.stringify(boxes) !== JSON.stringify(base);
   const photo = (b: Box) => b.src === "upload" ? upload : b.src || (p.photos.length ? p.photos[(b.n ?? 0) % p.photos.length] : undefined);
@@ -273,6 +289,9 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
     setMeta((m) => ({ ...m, alt_text: r.text! }));
     touch();
   };
+  const del = (e: React.MouseEvent, current: boolean) => {
+    if (!confirm(dirty && !current ? "Delete that pin? Your unsaved changes to this pin are lost." : "Delete this pin? This can’t be undone.")) e.preventDefault();
+  };
   const leave = (e: React.MouseEvent) => { if (dirty && !confirm("Leave without saving? Your changes to this pin are lost.")) e.preventDefault(); };
 
   const words = (t: Box) => t.kind === "text" ? t.text ?? "" : t.kind === "headline" || t.kind === "subline" || t.kind === "tagline" ? text[t.kind] : p.host;
@@ -320,8 +339,10 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
     </div>
   );
 
-  return (
+  return (<>
+    {p.tpl ? null : <form id="delpin" action={deletePin} hidden><input type="hidden" name="post_id" value={p.post.id} /><input type="hidden" name="keep" value={p.pin.id} /></form>}
     <form action={p.tpl ? saveTemplateForm : savePin} className={`pinstudio${p.tpl ? " tplmode" : ""}`}>
+      {brandUrl ? <style>{`@font-face{font-family:"Brand font";src:url(${JSON.stringify(brandUrl)})}`}</style> : null}
       <input type="hidden" name="pin_id" value={p.pin.id} />
       <input type="hidden" name="post_id" value={p.post.id} />
       <input type="hidden" name="template_id" value={p.tpl ? p.tpl.id : styleId} />
@@ -344,19 +365,25 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
             <a className="small muted" href={p.post.url} target="_blank" rel="noreferrer">{p.host}</a>
           </div>
         )}
-        <span className={`save-state${dirty ? " dirty" : ""}`} role="status">{!p.editable ? "Scheduled pins are locked" : dirty ? "Unsaved changes" : "All changes saved"}</span>
+        <span className={`save-state${dirty ? " dirty" : ""}`} role="status">{!p.editable ? "Scheduled: unschedule it to edit or delete" : dirty ? "Unsaved changes" : "All changes saved"}</span>
         <button type="button" className="btn icon" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (Ctrl/⌘ Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" /></svg></button>
         <button type="button" className="btn icon" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" /></svg></button>
         <Submit className="btn dark" pending="Saving…" disabled={!p.editable || (!dirty && !!p.tpl?.id)}>{p.tpl && !p.tpl.id ? "Add template" : "Save"}</Submit>
+        {p.tpl ? null : <button type="submit" form="delpin" name="pin_id" value={p.pin.id} className="btn icon danger" disabled={!p.editable}
+          aria-label="Delete this pin" title={p.editable ? "Delete this pin" : "Unschedule this pin first to delete it"} onClick={(e) => del(e, true)}><Icon name="trash" size={18} /></button>}
         {p.tpl ? null : <Link className="btn primary" href={p.scheduleHref} onClick={leave}>Schedule {p.drafts} {p.drafts === 1 ? "pin" : "pins"}<Icon name="right" size={18} /></Link>}
       </header>
 
       {p.tpl ? null : <nav className="studio-rail" aria-label="Pins of this article">
         {p.pins.map((x, i) => (
-          <Link key={x.id} href={x.href} onClick={(e) => { e.preventDefault(); if (x.id !== p.pin.id && (!dirty || confirm("Leave without saving? Your changes to this pin are lost."))) p.onSwitch(x.id); }} aria-current={x.id === p.pin.id ? "page" : undefined}>
+          <div key={x.id} className="rail-item">
+          <Link href={x.href} onClick={(e) => { e.preventDefault(); if (x.id !== p.pin.id && (!dirty || confirm("Leave without saving? Your changes to this pin are lost."))) p.onSwitch(x.id); }} aria-current={x.id === p.pin.id ? "page" : undefined}>
             <img src={x.src} alt={`Pin ${i + 1}`} />
             <span><strong>Pin {i + 1}</strong><br />{x.status}</span>
           </Link>
+          {x.status === "Draft" ? <button type="submit" form="delpin" name="pin_id" value={x.id} className="rail-del" aria-label={`Delete pin ${i + 1}`} title="Delete this pin"
+            onClick={(e) => del(e, x.id === p.pin.id)}><Icon name="trash" size={14} /></button> : null}
+          </div>
         ))}
         <Submit className="btn sm new" formAction={addVariation} pending="Writing…" formNoValidate onClick={(e) => leave(e)}>+ New pin</Submit>
       </nav>}
@@ -364,8 +391,13 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
       <main className="studio-canvas">
         <div className="textbar-slot">{isText(b) && p.editable ? (
           <div className="textbar" role="toolbar" aria-label={`${label(boxes, sel!)} text`}>
-            <select value={b!.font ?? "sans"} onChange={(e) => change({ font: e.target.value as Box["font"] })} aria-label="Font">
-              {(Object.keys(FONTS) as (keyof typeof FONTS)[]).map((f) => <option key={f} value={f}>{FONT_NAMES[f]}</option>)}
+            <select value={b!.font ?? "sans"} onChange={(e) => change({ font: e.target.value as Box["font"] })} aria-label="Font" style={{ fontFamily: fontOf(b!).family }}>
+              {GROUPS.map((g) => {
+                const keys = (Object.keys(FONTS) as (keyof typeof FONTS)[]).filter((f) => FONTS[f].group === g && (f !== "brand" || brandUrl || b!.font === "brand"));
+                return keys.length ? <optgroup key={g} label={g === "Brand" ? "Your template" : g}>
+                  {keys.map((f) => <option key={f} value={f} style={{ fontFamily: FONTS[f].family }}>{FONT_NAMES[f]}{f === "brand" && !brandUrl ? " (none uploaded)" : ""}</option>)}
+                </optgroup> : null;
+              })}
             </select>
             <button type="button" aria-label="Smaller" onClick={() => change({ size: Math.max(16, (b!.size ?? 64) - 4) })}>−</button>
             <span className="num" aria-label="Size">{b!.size ?? 64}</span>
@@ -437,8 +469,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
                 <label className="lbl">Background <span className="muted">PNG or JPG, 1000 × 1500. A Canva design without its photo and text works well.{p.tpl.background_url ? " One is uploaded; choose a file to replace it." : ""}</span>
                   <input type="file" name="background" accept=".png,.jpg,.jpeg" onChange={(e) => { const f = e.target.files?.[0]; setBg(f ? URL.createObjectURL(f) : undefined); touch(); }} />
                 </label>
-                <label className="lbl">Brand font <span className="muted">TTF, OTF or WOFF; replaces Clean sans on pins of this template.{p.tpl.font_url ? " One is uploaded." : ""}</span>
-                  <input type="file" name="font" accept=".ttf,.otf,.woff" onChange={touch} />
+                <label className="lbl">Brand font <span className="muted">TTF, OTF or WOFF. Pick it as “Brand font” in a text box’s font list.{p.tpl.font_url ? " One is uploaded." : ""}</span>
+                  <input type="file" name="font" accept=".ttf,.otf,.woff" onChange={(e) => { const f = e.target.files?.[0]; setFontPick(f ? URL.createObjectURL(f) : undefined); touch(); }} />
                 </label>
               </section>
             ) : <section className="stack" style={{ gap: 10 }}>
@@ -625,11 +657,11 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
             <div className="row" style={{ gap: 6 }}>
               <Submit className="btn sm" formAction={regenerate} pending="Rewriting…" onClick={(e) => { if (dirty && !confirm("Rewrite this pin’s words? Unsaved changes are lost.")) e.preventDefault(); }}><Icon name="spark" size={16} />Rewrite this pin</Submit>
               <Submit className="btn sm" formAction={regenerateAll} pending="Rewriting all…" onClick={(e) => { if (!confirm("Rewrite the words of every unscheduled pin of this article?")) e.preventDefault(); }}>Rewrite all pins</Submit>
-              <Submit className="btn sm danger" formAction={deletePin} pending="Deleting…" onClick={(e) => { if (!confirm("Delete this pin?")) e.preventDefault(); }}>Delete pin</Submit>
             </div>
           </div>
         </fieldset>
       </aside>
     </form>
+  </>
   );
 }

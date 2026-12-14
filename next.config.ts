@@ -9,6 +9,7 @@ const config: NextConfig = {
     "./node_modules/@fontsource/permanent-marker/files/*.woff", "./node_modules/@fontsource/playfair-display/files/playfair-display-latin-700-italic.woff",
     "./node_modules/@fontsource/chewy/files/chewy-latin-400-normal.woff", "./node_modules/@fontsource/kaushan-script/files/kaushan-script-latin-400-normal.woff",
     "./node_modules/@fontsource/pacifico/files/pacifico-latin-400-normal.woff",
+    ...["montserrat", "poppins", "cormorant-garamond", "lobster", "caveat", "bebas-neue", "abril-fatface", "archivo-black"].map((f) => `./node_modules/@fontsource/${f}/files/${f}-latin-[47]00-normal.woff`),
   ] },
 };
 

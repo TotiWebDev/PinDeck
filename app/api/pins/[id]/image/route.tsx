@@ -52,13 +52,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const photoFor = (b: Box) => loaded[wanted.indexOf(source(b) ?? "")];
   const host = new URL(post.url).hostname.replace(/^www\./, "");
 
-  // Only the fonts this layout uses are loaded; a brand font (Templates upload) replaces the sans one
+  // Only the fonts this layout uses are loaded. "Brand font" is the template's upload (DM Sans without one);
+  // older layouts that never pick it keep the earlier rule: the upload replaces Clean sans.
   const used = new Set(boxes.filter((b) => b.kind !== "image" && b.kind !== "panel").map((b) => b.font ?? "sans"));
+  const sansIsBrand = !!brand && !used.has("brand");
   const fonts: { name: string; data: ArrayBuffer | Buffer; weight: 400 | 700; style: "normal" | "italic" }[] = [];
   for (const key of used) {
     const f = FONTS[key] ?? FONTS.sans;
     for (const [w, file] of Object.entries(f.files)) {
-      fonts.push({ name: f.family, data: key === "sans" && brand ? brand : await fontFile(file), weight: Number(w) as 400 | 700, style: f.italic ? "italic" : "normal" });
+      fonts.push({ name: f.family, data: (key === "sans" && sansIsBrand) || key === "brand" ? brand ?? await fontFile(FONTS.sans.files[400]) : await fontFile(file), weight: Number(w) as 400 | 700, style: f.italic ? "italic" : "normal" });
     }
   }
 

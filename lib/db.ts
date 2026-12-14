@@ -17,7 +17,7 @@ export type Board = { id: string; pinterest_id: string; name: string; descriptio
 export type Box = {
   kind: "image" | "headline" | "subline" | "tagline" | "text" | "url" | "panel"; x: number; y: number; w: number; h: number;
   size?: number; min?: number; color?: string; align?: "left" | "center" | "right"; weight?: 400 | 700;
-  font?: "sans" | "soft" | "marker" | "serif" | "bubble" | "brush" | "script"; upper?: boolean; spacing?: number; // text: bundled font, capitals, letter spacing in em
+  font?: keyof typeof import("@/components/PinLayout.tsx").FONTS; upper?: boolean; spacing?: number; // text: bundled font, capitals, letter spacing in em
   text?: string; stroke?: number; strokeColor?: string; // text: the words of a "text" box (same on every pin); outline width in px and colour
   n?: number; src?: string;                        // image: n 0 = the pin's photo, 1, 2, 3 = the article's next photos; src = a chosen photo
   pos?: string;                                    // image: focal point kept in view when cropped, "x% y%"
