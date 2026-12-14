@@ -39,6 +39,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <label className="field">Pins per post<input name="pins_per_post" type="number" min={1} max={10} defaultValue={s.pins_per_post} /></label>
         </div>
         <label className="box check"><input type="checkbox" name="autopilot" defaultChecked={s.autopilot} />Auto-draft: when a new WordPress post is published, draft its pins for me to review. Nothing is published until I schedule it.</label>
+        <h2 style={{ fontSize: 16, marginTop: 8 }}>Brand colours</h2>
+        <label className="field">Colours offered on every pin (hex, comma-separated, up to 12)
+          <input name="brand_colors" defaultValue={(s.brand_colors ?? []).join(", ")} placeholder="#1f5f63, #b8336a, #f4f1ec" />
+        </label>
         <h2 style={{ fontSize: 16, marginTop: 8 }}>Writing voice for Gemini</h2>
         <label className="field">Tone, language and words to avoid<textarea name="voice" rows={3} maxLength={1000} defaultValue={s.voice} /></label>
         <div><Submit className="btn primary">Save settings</Submit></div>

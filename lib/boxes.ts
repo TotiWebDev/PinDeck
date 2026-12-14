@@ -28,6 +28,7 @@ export function cleanBoxes(raw: unknown, photos: string[] = []): Box[] {
     if (FONTS.includes(b.font)) out.font = b.font;
     if (b.upper === true) out.upper = true;
     if (typeof b.src === "string" && photos.includes(b.src)) out.src = b.src;
+    if (typeof b.pos === "string" && /^(100|\d{1,2})% (100|\d{1,2})%$/.test(b.pos)) out.pos = b.pos;
     return [out];
   });
 }

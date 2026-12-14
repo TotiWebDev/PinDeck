@@ -129,7 +129,14 @@ export async function savePin(form: FormData) {
       let parsed: unknown;
       try { parsed = JSON.parse(raw); } catch { throw new Error("The pin layout could not be read. Reload and try again."); }
       const list = Array.isArray(parsed) ? parsed.map((b) => (b?.src === "upload" ? { ...b, src: photo } : b)) : parsed;
-      boxes = cleanBoxes(list, [...images, pin.image_url, post.image_url].filter((x): x is string => !!x));
+      const allowed = [...images, pin.image_url, post.image_url].filter((x): x is string => !!x);
+      // Photos picked from other articles: allowed only if some article really has them (the renderer fetches every src)
+      const foreign = Array.isArray(list) ? list.map((b) => b?.src).filter((u): u is string => typeof u === "string" && !allowed.includes(u)) : [];
+      if (foreign.length) {
+        const known = new Set(must(await db.from("posts").select("images, image_url")).flatMap((p) => [p.image_url, ...(p.images ?? [])]));
+        allowed.push(...foreign.filter((u) => known.has(u)));
+      }
+      boxes = cleanBoxes(list, allowed);
     }
     must(await db.from("pins").update({
       headline: str(form, "headline", 80), subline: str(form, "subline", 100), title: str(form, "title", 100),
@@ -138,6 +145,45 @@ export async function savePin(form: FormData) {
       updated_at: new Date().toISOString(),
     }).eq("id", pinId));
   });
+}
+
+/** Pins of a post that are not in the schedule (scheduled ones are locked). */
+async function draftPins(postId: string) {
+  const pins = must(await db.from("pins").select("id").eq("post_id", postId)).map((p) => p.id);
+  const live = new Set(pins.length ? must(await db.from("schedules").select("pin_id, status").in("pin_id", pins)).filter((x) => x.status !== "failed").map((x) => x.pin_id) : []);
+  return pins.filter((id) => !live.has(id));
+}
+
+/** Studio "Apply to all pins": every unscheduled pin of the post takes this template, dropping its own layout edits. */
+export async function applyStyleToAll(form: FormData) {
+  const postId = str(form, "post_id", 64);
+  await run(`/studio/${postId}?pin=${str(form, "pin_id", 64)}`, async () => {
+    const ids = await draftPins(postId);
+    if (ids.length) must(await db.from("pins").update({ template_id: str(form, "template_id", 64) || null, boxes: null, updated_at: new Date().toISOString() }).in("id", ids));
+    return `Template applied to ${ids.length} ${ids.length === 1 ? "pin" : "pins"}.`;
+  });
+}
+
+/** Studio "Rewrite all": new Gemini copy for every unscheduled pin of the post, one after another. */
+export async function regenerateAll(form: FormData) {
+  const postId = str(form, "post_id", 64);
+  await run(`/studio/${postId}?pin=${str(form, "pin_id", 64)}`, async () => {
+    const ids = await draftPins(postId);
+    for (const id of ids) await regeneratePin(id);
+    return `New copy written for ${ids.length} ${ids.length === 1 ? "pin" : "pins"}.`;
+  });
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Adds one brand colour from the pin builder without leaving the page, so unsaved pin edits stay. Returns the new list. */
+export async function addBrandColor(color: string): Promise<string[]> {
+  await guard();
+  if (!HEX.test(color)) throw new Error("Not a colour.");
+  const now = (await getSettings()).brand_colors ?? [];
+  const next = [...new Set([...now, color.toLowerCase()])].slice(0, 12);
+  must(await db.from("settings").update({ brand_colors: next }).eq("id", 1));
+  return next;
 }
 
 export async function deletePin(form: FormData) {
@@ -223,6 +269,7 @@ export async function saveSettings(form: FormData) {
     must(await db.from("settings").update({
       tz, slots, daily_cap: int(form, "daily_cap", 1, 50), min_gap_days: int(form, "min_gap_days", 0, 60),
       pins_per_post: int(form, "pins_per_post", 1, 10), autopilot: form.get("autopilot") === "on", voice: str(form, "voice", 1000),
+      brand_colors: [...new Set(list(form, "brand_colors").map((c) => c.toLowerCase()))].filter((c) => HEX.test(c)).slice(0, 12),
     }).eq("id", 1));
   });
 }

@@ -43,7 +43,7 @@ export function PinLayout({ boxes, photo, text, background }: {
         if (b.kind === "image") {
           const src = photo(b);
           return src
-            ? <img key={i} src={src} width={b.w} height={b.h} alt="" style={{ ...at, objectFit: "cover", borderRadius: b.radius ?? 0 }} />
+            ? <img key={i} src={src} width={b.w} height={b.h} alt="" style={{ ...at, objectFit: "cover", objectPosition: b.pos ?? "50% 50%", borderRadius: b.radius ?? 0 }} />
             : <div key={i} style={{ ...at, background: "#e9eaee", borderRadius: b.radius ?? 0 }} />;
         }
         const raw = text(b);

@@ -11,6 +11,7 @@ export type Settings = {
   autopilot: boolean; voice: string; pinterest_username: string | null;
   pinterest_access_token: string | null; pinterest_refresh_token: string | null;
   pinterest_token_expires_at: string | null; wp_last_sync: string | null;
+  brand_colors?: string[] | null; // missing until migration 0006 runs
 };
 export type Board = { id: string; pinterest_id: string; name: string; description: string; active: boolean; priority: number; daily_cap: number; categories: string[] };
 export type Box = {
@@ -18,6 +19,7 @@ export type Box = {
   size?: number; min?: number; color?: string; align?: "left" | "center" | "right"; weight?: 400 | 700;
   font?: "sans" | "soft" | "marker" | "serif"; upper?: boolean; spacing?: number; // text: bundled font, capitals, letter spacing in em
   n?: number; src?: string;                        // image: n 0 = the pin's photo, 1, 2, 3 = the article's next photos; src = a chosen photo
+  pos?: string;                                    // image: focal point kept in view when cropped, "x% y%"
   fill?: string; radius?: number; shadow?: string; // panel (and image corners): colour, corner radius, CSS box-shadow
 };
 export type Template = { id: string; name: string; background_url: string | null; font_url: string | null; boxes: Box[]; active: boolean };

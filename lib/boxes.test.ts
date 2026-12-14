@@ -18,3 +18,8 @@ test("cleanBoxes keeps valid boxes and drops what could break the renderer", () 
   assert.equal(out[3].src, "https://blog.com/a.webp"); assert.equal(out[4].src, undefined);
   assert.throws(() => cleanBoxes({}));
 });
+
+test("cleanBoxes keeps a focal point only in the x% y% form", () => {
+  const [a, b] = cleanBoxes([{ kind: "image", x: 0, y: 0, w: 9, h: 9, pos: "30% 100%" }, { kind: "image", x: 0, y: 0, w: 9, h: 9, pos: "1px;x" }]);
+  assert.equal(a.pos, "30% 100%"); assert.equal(b.pos, undefined);
+});

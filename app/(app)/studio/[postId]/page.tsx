@@ -7,13 +7,16 @@ import { Icon } from "@/components/Icon.tsx";
 import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must, type Board, type Pin, type Post, type Template } from "@/lib/db.ts";
 import { fmt, localDate, addDays } from "@/lib/time.ts";
-import { addVariation, createPinsForPost, deletePin, regenerate, savePin, schedule } from "@/app/actions.ts";
+import { addVariation, createPinsForPost, schedule } from "@/app/actions.ts";
 import { PinBuilder } from "./PinBuilder.tsx";
 import { FALLBACK, photoList } from "@/components/PinLayout.tsx";
 import { ScheduleForm } from "./ScheduleForm.tsx";
 
 type S = { id: string; pin_id: string; publish_at: string; status: string; boards: { name: string } };
 type Sp = { pin?: string; step?: string; error?: string; ok?: string };
+
+// "Rewrite all" asks Gemini once per pin
+export const maxDuration = 120;
 
 export default async function Studio({ params, searchParams }: { params: Promise<{ postId: string }>; searchParams: Promise<Sp> }) {
   const { postId } = await params;
@@ -95,55 +98,30 @@ export default async function Studio({ params, searchParams }: { params: Promise
     );
   }
 
-  const formId = `pin-${pin.id}`;
-  const mine = scheds.filter((x) => x.pin_id === pin.id);
-  const editable = !live.has(pin.id);
   const tpl = templates.find((t) => t.id === pin.template_id);
+  // Photos from the other articles (newest first) and every photo already on a pin, for the photo picker
+  const [others, used] = await Promise.all([
+    db.from("posts").select("id, title, images, image_url").neq("id", post.id).order("published_at", { ascending: false }).limit(200)
+      .then((r) => (must(r) as Pick<Post, "id" | "title" | "images" | "image_url">[]).map((p) => ({ id: p.id, title: p.title, photos: [...new Set([p.image_url, ...(p.images ?? [])].filter((x): x is string => !!x))] })).filter((p) => p.photos.length)),
+    db.from("pins").select("id, image_url, boxes").neq("id", pin.id)
+      .then((r) => [...new Set((must(r) as Pick<Pin, "image_url" | "boxes">[]).flatMap((p) => [p.image_url, ...(p.boxes ?? []).map((b) => b.src)]).filter((x): x is string => !!x))]),
+  ]);
+  const status = (p: Pin) => scheds.filter((x) => x.pin_id === p.id && x.status !== "failed").map((x) => `${x.status === "published" ? "Published" : "Scheduled"} ${fmt(x.publish_at, s.tz)}`)[0] ?? "Draft";
 
   return (
     <>
-      {header}
-      <Steps at={2} hrefs={["/create", undefined, `${base}?step=schedule`]} />
       <Flash sp={sp} />
-
-      <nav className="tabs" aria-label="Pins of this article" style={{ flexWrap: "wrap", borderRadius: "var(--radius-box)", alignSelf: "flex-start" }}>
-        {pins.map((p, i) => (
-          <Link key={p.id} href={`${base}?pin=${p.id}`} aria-current={p.id === pin.id ? "page" : undefined}>
-            Pin {i + 1}{live.has(p.id) ? <Icon name="check" size={14} /> : null}
-          </Link>
-        ))}
-      </nav>
-
       <PinBuilder
-        key={pin.id + pin.updated_at} formId={formId} editable={editable} host={host}
+        key={pin.id + pin.updated_at} editable={!live.has(pin.id)} host={host}
+        post={{ id: post.id, title: post.title, url: post.url }}
+        pin={{ id: pin.id, title: pin.title, description: pin.description, alt_text: pin.alt_text }}
+        pins={pins.map((p) => ({ id: p.id, src: pinImagePath(p), status: status(p), href: `${base}?pin=${p.id}` }))}
+        scheduleHref={`${base}?step=schedule`} drafts={pins.filter((p) => !live.has(p.id)).length}
         styles={templates.map((t) => ({ id: t.id, name: t.name, boxes: t.boxes, background_url: t.background_url }))}
         styleId={pin.template_id ?? ""} boxes={pin.boxes?.length ? pin.boxes : tpl?.boxes?.length ? tpl.boxes : FALLBACK}
-        photos={photoList(pin, post)} headline={pin.headline} subline={pin.subline}
+        photos={photoList(pin, post)} others={others} used={used} brand={s.brand_colors ?? []}
+        headline={pin.headline} subline={pin.subline}
       />
-
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(220px,280px)", gap: "var(--gap)", alignItems: "start" }} className="editor">
-        <form id={formId} action={savePin} className="card pad stack" style={{ gap: 22 }}>
-          <input type="hidden" name="pin_id" value={pin.id} /><input type="hidden" name="post_id" value={post.id} />
-          <label className="field"><span>Pin title <span className="hint">up to 100 characters, main keyword first</span></span><input name="title" maxLength={100} defaultValue={pin.title} /></label>
-          <label className="field"><span>Description <span className="hint">up to 500 characters</span></span><textarea name="description" rows={4} maxLength={500} defaultValue={pin.description} /></label>
-          <label className="field"><span>Alt text <span className="hint">describes the photo</span></span><input name="alt_text" maxLength={500} defaultValue={pin.alt_text} /></label>
-          <div className="row">
-            <Submit className="btn dark" disabled={!editable}>Save pin</Submit>
-            <Submit pending="Rewriting…" className="btn" formAction={regenerate} disabled={!editable}><Icon name="spark" size={18} />Rewrite with Gemini</Submit>
-            {editable ? <Submit className="btn danger" formAction={deletePin}>Delete</Submit> : <span className="small muted">Scheduled pins are locked. Remove them from the calendar to edit.</span>}
-          </div>
-        </form>
-
-        <aside className="stack">
-          <div className="card" style={{ padding: 14 }}>
-            <img className="pinimg" src={pinImagePath(pin)} alt={pin.alt_text} />
-            <p className="small muted" style={{ marginTop: 8, textAlign: "center" }}>The saved pin, as Pinterest gets it</p>
-          </div>
-          {mine.map((x) => <p key={x.id} className="small row" style={{ gap: 8 }}><span className={`tag ${x.status}`}>{x.status}</span>{fmt(x.publish_at, s.tz)} · {x.boards.name}</p>)}
-          <Link className="btn primary wide" href={`${base}?step=schedule`}>Next: boards and times<Icon name="right" size={18} /></Link>
-          <p className="small muted" style={{ textAlign: "center" }}>Save each pin you change first.</p>
-        </aside>
-      </div>
     </>
   );
 }

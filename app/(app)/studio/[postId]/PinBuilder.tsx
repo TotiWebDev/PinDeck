@@ -2,21 +2,34 @@
 import "@fontsource/fraunces/800.css";
 import "@fontsource/permanent-marker/400.css";
 import "@fontsource/playfair-display/700-italic.css";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Box } from "@/lib/db.ts";
-import { FALLBACK, FONTS, H, PinLayout, W } from "@/components/PinLayout.tsx";
+import { FALLBACK, FONTS, H, PinLayout, W, fontOf } from "@/components/PinLayout.tsx";
 import { Icon } from "@/components/Icon.tsx";
+import { Submit } from "@/components/Submit.tsx";
+import { fitText } from "@/lib/fit.ts";
+import { snapMove, snapResize } from "@/lib/snap.ts";
+import { over, parse, ratio, type RGBA } from "@/lib/contrast.ts";
+import { addBrandColor, addVariation, applyStyleToAll, deletePin, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
 
 type Style = { id: string; name: string; boxes: Box[]; background_url: string | null };
+type Other = { id: string; title: string; photos: string[] };
 type Props = {
-  formId: string; editable: boolean; styles: Style[]; styleId: string; boxes: Box[];
-  photos: string[]; headline: string; subline: string; host: string;
+  editable: boolean; host: string; styles: Style[]; styleId: string; boxes: Box[];
+  photos: string[]; others: Other[]; used: string[]; brand: string[]; headline: string; subline: string;
+  post: { id: string; title: string; url: string };
+  pin: { id: string; title: string; description: string; alt_text: string };
+  pins: { id: string; src: string; status: string; href: string }[];
+  scheduleHref: string; drafts: number;
 };
 
 const SWATCHES = ["#ffffff", "#111827", "#1f4d4a", "#3d8f95", "#c07f86", "#b8336a", "#f4f1ec", "#e8c26a"];
 const NAMES: Record<Box["kind"], string> = { image: "Photo", headline: "Headline", subline: "Subline", url: "Website", panel: "Shape" };
 const FONT_NAMES: Record<keyof typeof FONTS, string> = { sans: "Clean sans", soft: "Soft serif", marker: "Marker", serif: "Italic serif" };
+const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 const OFFSET = /^\s*-?[\d.]+px\s+-?[\d.]+px\s+0(px)?\s+/;
+const SNAP = 10;
 
 const hex = (c = "#ffffff") => {
   if (c.startsWith("#")) return c.length === 4 ? "#" + [...c.slice(1)].map((x) => x + x).join("") : c.slice(0, 7);
@@ -29,24 +42,70 @@ const label = (boxes: Box[], i: number) => {
   const k = boxes[i].kind, same = boxes.filter((b) => b.kind === k);
   return same.length > 1 ? `${NAMES[k]} ${same.indexOf(boxes[i]) + 1}` : NAMES[k];
 };
+const isText = (b?: Box) => !!b && b.kind !== "image" && b.kind !== "panel";
+const count = (n: number, max: number, aim?: number) => <span className={`count${n > (aim ?? max) ? " over" : ""}`}>{n} / {aim ?? max}</span>;
 
-/** Canva-style editor: drag and resize every element of the pin, change sizes, fonts, colours and photos. Saves with the pin form. */
+/** Average colour of a photo, for the readability check; null when the photo's server does not allow reading its pixels. */
+function useAverages(srcs: string[]) {
+  const [avg, setAvg] = useState<Record<string, RGBA | null>>({});
+  const key = srcs.join("|");
+  useEffect(() => {
+    for (const src of srcs) {
+      if (src in avg) continue;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        let v: RGBA | null = null;
+        try {
+          const c = document.createElement("canvas"); c.width = c.height = 1;
+          const g = c.getContext("2d")!; g.drawImage(img, 0, 0, 1, 1);
+          const [r, gg, b] = g.getImageData(0, 0, 1, 1).data; v = [r, gg, b, 1];
+        } catch { /* tainted canvas: no CORS */ }
+        setAvg((a) => ({ ...a, [src]: v }));
+      };
+      img.onerror = () => setAvg((a) => ({ ...a, [src]: null }));
+      img.src = src;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return avg;
+}
+
+/**
+ * Studio editor: pins of the article on the left, the pin in the middle, Design / Photos / Pinterest text on the right.
+ * A pin follows its template; small edits (words, photos, colours, nudges) keep that layout, "Unlock layout" allows adding and removing elements.
+ * Everything is one form, saved only with Save.
+ */
 export function PinBuilder(p: Props) {
   const [boxes, setBoxes] = useState<Box[]>(p.boxes);
   const [styleId, setStyleId] = useState(p.styleId);
   const [sel, setSel] = useState<number | null>(null);
   const [text, setText] = useState({ headline: p.headline, subline: p.subline });
+  const [meta, setMeta] = useState({ title: p.pin.title, description: p.pin.description, alt_text: p.pin.alt_text });
   const [dirty, setDirty] = useState(false);
   const [upload, setUpload] = useState<string>();
-  const [guide, setGuide] = useState({ v: false, h: false });
+  const [guide, setGuide] = useState<{ x?: number; y?: number }>({});
   const [k, setK] = useState(0.4);
+  const [tab, setTab] = useState<"design" | "photos" | "text">("design");
+  const [source, setSource] = useState<"this" | "others" | "upload">("this");
+  const [query, setQuery] = useState("");
+  const [free, setFree] = useState(false);
+  const [safe, setSafe] = useState(false);
+  const [typing, setTyping] = useState<number | null>(null);
+  const [brand, setBrand] = useState(p.brand);
+  const [sheet, setSheet] = useState(false); // phone only: the panel starts folded so the pin shows
+  const [, rerender] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
-  const history = useRef<Box[][]>([]);
-  const drag = useRef<{ i: number; mode: "move" | "size"; x: number; y: number; b: Box } | null>(null);
+  const past = useRef<Box[][]>([]), future = useRef<Box[][]>([]);
+  const drag = useRef<{ i: number; mode: string; x: number; y: number; b: Box } | null>(null);
 
   const style = p.styles.find((s) => s.id === styleId);
-  const photos = p.photos;
-  const photo = (b: Box) => b.src === "upload" ? upload : b.src || (photos.length ? photos[(b.n ?? 0) % photos.length] : undefined);
+  const base = style?.boxes.length ? style.boxes : FALLBACK;
+  const edited = JSON.stringify(boxes) !== JSON.stringify(base);
+  const photo = (b: Box) => b.src === "upload" ? upload : b.src || (p.photos.length ? p.photos[(b.n ?? 0) % p.photos.length] : undefined);
+  const used = new Set(p.used);
+  const b = sel !== null ? boxes[sel] : undefined;
+  const swatches = brand.length ? brand : SWATCHES;
 
   useEffect(() => {
     const el = stage.current;
@@ -62,37 +121,48 @@ export function PinBuilder(p: Props) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const touch = () => setDirty(true);
   const commit = (next: Box[], remember = true) => {
-    if (remember) history.current = [...history.current.slice(-49), boxes];
+    if (remember) { past.current = [...past.current.slice(-49), boxes]; future.current = []; }
     setBoxes(next);
-    setDirty(true);
+    touch();
   };
-  const change = (patch: Partial<Box>, remember = true) => sel !== null && commit(boxes.map((b, i) => (i === sel ? { ...b, ...patch } : b)), remember);
+  const change = (patch: Partial<Box>, remember = true) => sel !== null && commit(boxes.map((x, i) => (i === sel ? { ...x, ...patch } : x)), remember);
   const undo = () => {
-    const prev = history.current.pop();
-    if (prev) { setBoxes(prev); setSel(null); }
+    const prev = past.current.pop();
+    if (!prev) return;
+    future.current.push(boxes); setBoxes(prev); setSel(null); touch(); rerender((n) => n + 1);
   };
+  const redo = () => {
+    const next = future.current.pop();
+    if (!next) return;
+    past.current.push(boxes); setBoxes(next); setSel(null); touch(); rerender((n) => n + 1);
+  };
+  const remove = (i: number) => { commit(boxes.filter((_, j) => j !== i)); setSel(null); };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (!p.editable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-      if ((e.metaKey || e.ctrlKey) && e.key === "z") { e.preventDefault(); undo(); return; }
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+      if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
       if (sel === null) return;
+      if (e.key === "Escape") { setSel(null); return; }
       const step = e.shiftKey ? 10 : 1;
       const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
       if (d) { e.preventDefault(); change({ x: boxes[sel].x + d[0], y: boxes[sel].y + d[1] }); }
-      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); commit(boxes.filter((_, i) => i !== sel)); setSel(null); }
+      if (free && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); remove(sel); }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
 
-  const down = (e: React.PointerEvent, i: number, mode: "move" | "size") => {
+  const down = (e: React.PointerEvent, i: number, mode: string) => {
     e.stopPropagation();
     setSel(i);
-    if (!p.editable) return;
-    history.current = [...history.current.slice(-49), boxes];
+    if (!p.editable || typing === i) return;
+    past.current = [...past.current.slice(-49), boxes]; future.current = [];
     drag.current = { i, mode, x: e.clientX, y: e.clientY, b: boxes[i] };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   };
@@ -100,30 +170,33 @@ export function PinBuilder(p: Props) {
     const d = drag.current;
     if (!d) return;
     const dx = (e.clientX - d.x) / k, dy = (e.clientY - d.y) / k;
-    let patch: Partial<Box>;
-    if (d.mode === "move") {
-      let x = d.b.x + dx, y = d.b.y + dy;
-      const v = Math.abs(x + d.b.w / 2 - W / 2) < 12, h = Math.abs(y + d.b.h / 2 - H / 2) < 12; // snap to the centre lines
-      if (v) x = W / 2 - d.b.w / 2;
-      if (h) y = H / 2 - d.b.h / 2;
-      setGuide({ v, h });
-      patch = { x: Math.round(x), y: Math.round(y) };
-    } else patch = { w: Math.max(20, Math.round(d.b.w + dx)), h: Math.max(20, Math.round(d.b.h + dy)) };
-    setBoxes((all) => all.map((b, j) => (j === d.i ? { ...b, ...patch } : b)));
-    setDirty(true);
+    if (Math.abs(dx) + Math.abs(dy) < 1) return;
+    const others = boxes.filter((_, j) => j !== d.i);
+    const tol = e.altKey ? 0 : SNAP; // hold Alt to place freely
+    const r = d.mode === "move"
+      ? { ...d.b, ...snapMove({ ...d.b, x: d.b.x + dx, y: d.b.y + dy }, others, W, H, tol) }
+      : snapResize(d.b, d.mode, dx, dy, others, W, H, tol);
+    setGuide({ x: r.gx, y: r.gy });
+    const patch = { x: r.x, y: r.y, w: r.w, h: r.h };
+    setBoxes((all) => all.map((x, j) => (j === d.i ? { ...x, ...patch } : x)));
+    touch();
   };
-  const up = () => { drag.current = null; setGuide({ v: false, h: false }); };
+  const up = () => { drag.current = null; setGuide({}); };
 
   const pickStyle = (id: string) => {
-    if (dirty && !confirm("Switch style? Your changes to this layout are replaced by the new style.")) return;
+    if (id === styleId) return;
+    if (edited && !confirm("Switch template? Your layout edits on this pin are replaced by the new template.")) return;
     const s = p.styles.find((x) => x.id === id);
-    history.current = [...history.current, boxes];
+    commit(s?.boxes.length ? s.boxes : FALLBACK);
     setStyleId(id);
-    setBoxes(s?.boxes.length ? s.boxes : FALLBACK);
     setSel(null);
-    setDirty(true);
   };
-  const add = (b: Box) => { commit([...boxes, b]); setSel(boxes.length); };
+  const shuffle = () => {
+    const pool = p.styles.filter((s) => s.id !== styleId);
+    if (pool.length) pickStyle(pool[Math.floor(Math.random() * pool.length)].id);
+  };
+  const reset = () => { if (confirm("Undo every layout edit on this pin and go back to the template?")) { commit(base); setSel(null); } };
+  const add = (x: Box) => { commit([...boxes, x]); setSel(boxes.length); };
   const order = (dir: -1 | 1) => {
     if (sel === null || sel + dir < 0 || sel + dir >= boxes.length) return;
     const next = [...boxes];
@@ -131,156 +204,326 @@ export function PinBuilder(p: Props) {
     commit(next);
     setSel(sel + dir);
   };
+  /** Puts a photo on the selected photo box, or on the first one when something else is selected. */
+  const usePhoto = (src: string) => {
+    const i = b?.kind === "image" ? sel! : boxes.findIndex((x) => x.kind === "image");
+    if (i < 0) return add({ kind: "image", x: 250, y: 500, w: 500, h: 500, src, radius: 24 });
+    commit(boxes.map((x, j) => (j === i ? { ...x, src, pos: undefined } : x)));
+    setSel(i);
+  };
+  const setColour = (c: string) => b?.kind === "panel" ? change({ fill: withAlpha(c, alpha(b.fill)) }) : change({ color: c });
+  const saveBrand = async () => {
+    const c = hex(b?.kind === "panel" ? b.fill : b?.color);
+    try { setBrand(await addBrandColor(c)); } catch { alert("Could not save the colour. Is migration 0006 applied?"); }
+  };
+  const leave = (e: React.MouseEvent) => { if (dirty && !confirm("Leave without saving? Your changes to this pin are lost.")) e.preventDefault(); };
 
-  const b = sel !== null ? boxes[sel] : undefined;
-  const isText = b && b.kind !== "image" && b.kind !== "panel";
+  // Readability: each text box against what lies under its centre (the topmost shape, else the photo's average colour)
+  const avg = useAverages([...new Set(boxes.filter((x) => x.kind === "image").map(photo).filter((x): x is string => !!x && !x.startsWith("blob:")))]);
+  const warnings = boxes.flatMap((t, i) => {
+    if (!isText(t) || !(t.kind === "url" ? p.host : text[t.kind as "headline" | "subline"])) return [];
+    const cx = t.x + t.w / 2, cy = t.y + t.h / 2;
+    let bg: RGBA | null = [255, 255, 255, 1];
+    for (const u of boxes.slice(0, i)) {
+      if (cx < u.x || cx > u.x + u.w || cy < u.y || cy > u.y + u.h) continue;
+      if (u.kind === "panel") { const f = parse(u.fill ?? "#ffffff"); bg = f && bg ? over(f, bg) : null; }
+      if (u.kind === "image") { const src = photo(u); bg = src ? avg[src] ?? null : [233, 234, 238, 1]; }
+    }
+    const fg = parse(t.color ?? "#111827");
+    if (!bg || !fg) return [];
+    const r = ratio(fg, bg), large = (t.size ?? 64) >= 48;
+    const light = fg[0] + fg[1] + fg[2] > 380;
+    return r < (large ? 3 : 4.5) ? [`${label(boxes, i)} is hard to read (${r.toFixed(1)}:1). Try ${light ? "a darker shape behind it" : "white text"}.`] : [];
+  });
+
+  const editText = typing !== null ? boxes[typing] : undefined;
+  const fitted = editText ? fitText(text[editText.kind as "headline" | "subline"] || " ", editText.w, editText.h, editText.size ?? 64, Math.min(editText.min ?? 28, editText.size ?? 64), (editText.upper ? 1.18 : 1) * fontOf(editText).em).size : 0;
   const shadow = !b?.shadow ? "none" : OFFSET.test(b.shadow) ? "offset" : "soft";
-  const swatch = (value: string | undefined, set: (c: string) => void) => (
-    <div className="swatches">
-      <input type="color" value={hex(value)} onChange={(e) => set(e.target.value)} aria-label="Pick any colour" />
-      {SWATCHES.map((c) => <button key={c} type="button" style={{ background: c }} aria-label={c} aria-pressed={hex(value) === c} onClick={() => set(c)} />)}
+  const words = (t: Box) => (t.kind === "headline" ? text.headline : t.kind === "subline" ? text.subline : p.host);
+  const filtered = p.others.filter((o) => o.title.toLowerCase().includes(query.trim().toLowerCase()));
+
+  const thumb = (s: { boxes: Box[]; background_url: string | null }, w: number) => (
+    <span className="tpl" style={{ width: w, height: w * 1.5 }}>
+      <span style={{ width: W, height: H, transform: `scale(${w / W})`, transformOrigin: "0 0", position: "absolute", left: 0, top: 0 }}>
+        <PinLayout boxes={s.boxes.length ? s.boxes : FALLBACK} photo={photo} background={s.background_url ?? undefined} text={words} />
+      </span>
+    </span>
+  );
+  const photoGrid = (list: string[]) => (
+    <div className="picker">
+      {list.map((u) => (
+        <button key={u} type="button" onClick={() => usePhoto(u)} aria-pressed={!!b && b.kind === "image" && photo(b) === u}
+          className={used.has(u) ? "used" : undefined} title={used.has(u) ? "Already on another pin" : undefined}>
+          <img src={u} alt="" loading="lazy" />
+          {used.has(u) ? <span className="badge">Used</span> : null}
+        </button>
+      ))}
     </div>
   );
 
   return (
-    <section className="card builder">
-      <div className="canvas-wrap">
-        <div ref={stage} className="stage" style={{ height: H * k }} onPointerDown={() => setSel(null)}>
+    <form action={savePin} className="studio">
+      <input type="hidden" name="pin_id" value={p.pin.id} />
+      <input type="hidden" name="post_id" value={p.post.id} />
+      <input type="hidden" name="template_id" value={styleId} />
+      {dirty ? <input type="hidden" name="boxes" value={JSON.stringify(boxes)} /> : null}
+      <input type="file" id="pin-photo" name="photo" accept=".png,.jpg,.jpeg,.webp" hidden
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) { setUpload(URL.createObjectURL(f)); usePhoto("upload"); } }} />
+
+      <header className="studio-bar">
+        <Link href="/posts" className="back" onClick={leave}><Icon name="left" size={16} />Posts</Link>
+        <div className="grow">
+          <h1 className="ellipsis">{p.post.title}</h1>
+          <a className="small muted" href={p.post.url} target="_blank" rel="noreferrer">{p.host}</a>
+        </div>
+        <span className={`save-state${dirty ? " dirty" : ""}`} role="status">{!p.editable ? "Scheduled pins are locked" : dirty ? "Unsaved changes" : "All changes saved"}</span>
+        <button type="button" className="btn icon" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (Ctrl/⌘ Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" /></svg></button>
+        <button type="button" className="btn icon" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" /></svg></button>
+        <Submit className="btn dark" pending="Saving…" disabled={!p.editable || !dirty}>Save</Submit>
+        <Link className="btn primary" href={p.scheduleHref} onClick={leave}>Schedule {p.drafts} {p.drafts === 1 ? "pin" : "pins"}<Icon name="right" size={18} /></Link>
+      </header>
+
+      <nav className="studio-rail" aria-label="Pins of this article">
+        {p.pins.map((x, i) => (
+          <Link key={x.id} href={x.href} onClick={x.id === p.pin.id ? undefined : leave} aria-current={x.id === p.pin.id ? "page" : undefined}>
+            <img src={x.src} alt={`Pin ${i + 1}`} />
+            <span><strong>Pin {i + 1}</strong><br />{x.status}</span>
+          </Link>
+        ))}
+        <Submit className="btn sm new" formAction={addVariation} pending="Writing…" formNoValidate onClick={(e) => leave(e)}>+ New pin</Submit>
+      </nav>
+
+      <main className="studio-canvas">
+        <div className="textbar-slot">{isText(b) && p.editable ? (
+          <div className="textbar" role="toolbar" aria-label={`${label(boxes, sel!)} text`}>
+            <select value={b!.font ?? "sans"} onChange={(e) => change({ font: e.target.value as Box["font"] })} aria-label="Font">
+              {(Object.keys(FONTS) as (keyof typeof FONTS)[]).map((f) => <option key={f} value={f}>{FONT_NAMES[f]}</option>)}
+            </select>
+            <button type="button" aria-label="Smaller" onClick={() => change({ size: Math.max(16, (b!.size ?? 64) - 4) })}>−</button>
+            <span className="num" aria-label="Size">{b!.size ?? 64}</span>
+            <button type="button" aria-label="Larger" onClick={() => change({ size: Math.min(240, (b!.size ?? 64) + 4) })}>+</button>
+            <input type="color" value={hex(b!.color)} onChange={(e) => change({ color: e.target.value })} aria-label="Text colour" />
+            {(["left", "center", "right"] as const).map((a) => (
+              <button key={a} type="button" aria-pressed={(b!.align ?? "left") === a} aria-label={`Align ${a}`} onClick={() => change({ align: a })}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={a === "left" ? "M4 6h16M4 12h10M4 18h14" : a === "center" ? "M4 6h16M7 12h10M5 18h14" : "M4 6h16M10 12h10M6 18h14"} /></svg>
+              </button>
+            ))}
+            {(b!.font ?? "sans") === "sans" ? <button type="button" aria-pressed={b!.weight === 700} onClick={() => change({ weight: b!.weight === 700 ? 400 : 700 })}><strong>B</strong></button> : null}
+            <button type="button" aria-pressed={!!b!.upper} onClick={() => change({ upper: !b!.upper })} aria-label="Capitals">AA</button>
+          </div>
+        ) : null}</div>
+
+        <div ref={stage} className="stage" onPointerDown={() => { setSel(null); setTyping(null); }}>
           <div style={{ width: W, height: H, transform: `scale(${k})`, transformOrigin: "0 0", position: "absolute", left: 0, top: 0 }}>
-            <PinLayout boxes={boxes} photo={photo} background={style?.background_url ?? undefined}
-              text={(x) => (x.kind === "headline" ? text.headline : x.kind === "subline" ? text.subline : p.host)} />
+            <PinLayout boxes={boxes} photo={photo} background={style?.background_url ?? undefined} text={(x) => (typing !== null && x === boxes[typing] ? "" : words(x))} />
             {boxes.map((x, i) => (
               <div key={i} className={`hit${sel === i ? " on" : ""}`} title={label(boxes, i)}
                 style={{ left: x.x, top: x.y, width: x.w, height: x.h, outlineWidth: 2 / k, outlineOffset: 1 / k }}
-                onPointerDown={(e) => down(e, i, "move")} onPointerMove={move} onPointerUp={up}>
-                {sel === i && p.editable ? (
-                  <span className="grip" style={{ width: 22 / k, height: 22 / k, right: -11 / k, bottom: -11 / k, borderWidth: 2 / k }}
-                    onPointerDown={(e) => down(e, i, "size")} onPointerMove={move} onPointerUp={up} />
-                ) : null}
+                onPointerDown={(e) => down(e, i, "move")} onPointerMove={move} onPointerUp={up}
+                onDoubleClick={() => { if (p.editable && (x.kind === "headline" || x.kind === "subline")) setTyping(i); }}>
+                {sel === i && p.editable && typing !== i ? HANDLES.map((h) => (
+                  <span key={h} className={`grip ${h}`} style={{ width: 18 / k, height: 18 / k, margin: -9 / k, borderWidth: 2 / k }}
+                    onPointerDown={(e) => down(e, i, h)} onPointerMove={move} onPointerUp={up} />
+                )) : null}
               </div>
             ))}
-            {guide.v ? <div className="guide" style={{ left: W / 2, top: 0, width: 2 / k, height: H }} /> : null}
-            {guide.h ? <div className="guide" style={{ top: H / 2, left: 0, height: 2 / k, width: W }} /> : null}
-          </div>
-        </div>
-        <p className="small muted" style={{ textAlign: "center" }}>Drag to move, pull the corner to resize. Arrow keys nudge, ⌘/Ctrl+Z undoes.</p>
-      </div>
-
-      <fieldset className="inspector" disabled={!p.editable}>
-        <input type="hidden" form={p.formId} name="template_id" value={styleId} />
-        {dirty ? <input type="hidden" form={p.formId} name="boxes" value={JSON.stringify(boxes)} /> : null}
-        {/* Outside the photo picker so the chosen file stays in the form when another layer is selected */}
-        <input type="file" id={`${p.formId}-photo`} form={p.formId} name="photo" accept=".png,.jpg,.jpeg,.webp" hidden aria-label="Upload your own photo"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) { setUpload(URL.createObjectURL(f)); change({ src: "upload" }); } }} />
-
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <label className="field" style={{ flex: 1 }}>Style
-            <select value={styleId} onChange={(e) => pickStyle(e.target.value)}>
-              <option value="">Plain</option>
-              {p.styles.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          </label>
-          <button type="button" className="btn sm" onClick={undo} disabled={!history.current.length} style={{ alignSelf: "end" }}>Undo</button>
-          <button type="submit" form={p.formId} className="btn sm dark" style={{ alignSelf: "end" }}>{dirty ? "Save pin" : "Saved"}</button>
-        </div>
-
-        <label className="field"><span>Headline <span className="hint">aim for 40 characters</span></span>
-          <input form={p.formId} name="headline" maxLength={80} value={text.headline} onChange={(e) => { setText({ ...text, headline: e.target.value }); setDirty(true); }} />
-        </label>
-        <label className="field">Subline
-          <input form={p.formId} name="subline" maxLength={100} value={text.subline} onChange={(e) => { setText({ ...text, subline: e.target.value }); setDirty(true); }} />
-        </label>
-
-        <div>
-          <span className="label">Layers</span>
-          <div className="layers">
-            {boxes.map((_, i) => <button key={i} type="button" className="chip" aria-pressed={sel === i} onClick={() => setSel(i)}>{label(boxes, i)}</button>)}
-            <button type="button" className="chip line" onClick={() => add({ kind: "panel", x: 250, y: 600, w: 500, h: 300, fill: "#ffffff", radius: 40 })}><Icon name="plus" size={14} />Shape</button>
-            <button type="button" className="chip line" onClick={() => add({ kind: "image", x: 250, y: 500, w: 500, h: 500, n: 0, radius: 24 })}><Icon name="plus" size={14} />Photo</button>
-          </div>
-        </div>
-
-        {b && sel !== null ? (
-          <div className="props">
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <strong>{label(boxes, sel)}</strong>
-              <span className="row" style={{ gap: 6 }}>
-                <button type="button" className="btn sm" onClick={() => order(1)} title="Bring forward">Forward</button>
-                <button type="button" className="btn sm" onClick={() => order(-1)} title="Send backward">Back</button>
-                <button type="button" className="btn sm" onClick={() => add({ ...b, x: b.x + 30, y: b.y + 30 })}>Duplicate</button>
-                <button type="button" className="btn sm danger" onClick={() => { commit(boxes.filter((_, i) => i !== sel)); setSel(null); }}>Delete</button>
-              </span>
-            </div>
-
-            {isText ? (
-              <>
-                <div className="grid2">
-                  <label className="field">Font
-                    <select value={b.font ?? "sans"} onChange={(e) => change({ font: e.target.value as Box["font"] })}>
-                      {(Object.keys(FONTS) as (keyof typeof FONTS)[]).map((f) => <option key={f} value={f}>{FONT_NAMES[f]}</option>)}
-                    </select>
-                  </label>
-                  <label className="field"><span>Size <span className="hint">{b.size ?? 64}px, shrinks to fit</span></span>
-                    <input type="range" min={16} max={240} step={2} value={b.size ?? 64} onChange={(e) => change({ size: +e.target.value }, false)} onPointerDown={() => change({}, true)} />
-                  </label>
-                </div>
-                <div className="field"><span>Colour</span>{swatch(b.color, (c) => change({ color: c }))}</div>
-                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                  {(["left", "center", "right"] as const).map((a) => <button key={a} type="button" className="chip" aria-pressed={(b.align ?? "left") === a} onClick={() => change({ align: a })}>{a[0].toUpperCase() + a.slice(1)}</button>)}
-                  <button type="button" className="chip" aria-pressed={!!b.upper} onClick={() => change({ upper: !b.upper })}>CAPITALS</button>
-                  {(b.font ?? "sans") === "sans" ? <button type="button" className="chip" aria-pressed={b.weight === 700} onClick={() => change({ weight: b.weight === 700 ? 400 : 700 })}><strong>Bold</strong></button> : null}
-                </div>
-                <label className="field"><span>Letter spacing <span className="hint">{Math.round((b.spacing ?? 0) * 100)}</span></span>
-                  <input type="range" min={-5} max={30} value={Math.round((b.spacing ?? 0) * 100)} onChange={(e) => change({ spacing: +e.target.value / 100 }, false)} onPointerDown={() => change({}, true)} />
-                </label>
-              </>
+            {editText ? (
+              <textarea autoFocus onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)} aria-label={`Type the ${NAMES[editText.kind].toLowerCase()}`} value={text[editText.kind as "headline" | "subline"]}
+                maxLength={editText.kind === "headline" ? 80 : 100}
+                onChange={(e) => { setText({ ...text, [editText.kind]: e.target.value.replace(/\n/g, " ") }); touch(); }}
+                onBlur={() => setTyping(null)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); setTyping(null); } }}
+                onPointerDown={(e) => e.stopPropagation()}
+                className="ontype" style={{
+                  left: editText.x, top: editText.y, width: editText.w, height: editText.h, fontSize: fitted, fontFamily: fontOf(editText).family,
+                  fontStyle: fontOf(editText).italic ? "italic" : "normal", fontWeight: fontOf(editText).weight, color: editText.color ?? "#111827",
+                  textAlign: editText.align ?? "left", textTransform: editText.upper ? "uppercase" : "none", outlineWidth: 3 / k,
+                }} />
             ) : null}
+            {guide.x !== undefined ? <div className="guide" style={{ left: guide.x - 1 / k, top: 0, width: 2 / k, height: H }} /> : null}
+            {guide.y !== undefined ? <div className="guide" style={{ top: guide.y - 1 / k, left: 0, height: 2 / k, width: W }} /> : null}
+            {safe ? <><div className="safe" style={{ borderWidth: 3 / k }} /><div className="safe-ui"><span style={{ fontSize: 26 }}>Pinterest buttons</span></div></> : null}
+          </div>
+        </div>
 
-            {b.kind === "panel" ? (
-              <>
-                <div className="field"><span>Colour</span>{swatch(b.fill, (c) => change({ fill: withAlpha(c, alpha(b.fill)) }))}</div>
-                <div className="grid2">
-                  <label className="field"><span>Transparency <span className="hint">{Math.round((1 - alpha(b.fill)) * 100)}%</span></span>
-                    <input type="range" min={0} max={90} value={Math.round((1 - alpha(b.fill)) * 100)} onChange={(e) => change({ fill: withAlpha(hex(b.fill), 1 - +e.target.value / 100) }, false)} onPointerDown={() => change({}, true)} />
+        <div className="stage-foot">
+          <span className="small muted hide-s">{p.editable ? "Double-click words to type. Drag to move, handles resize, Alt places freely." : "Scheduled pins are locked. Remove them from the calendar to edit."}</span>
+          <button type="button" className="btn sm" aria-pressed={safe} onClick={() => setSafe(!safe)}>Safe area</button>
+        </div>
+      </main>
+
+      <aside className={`studio-panel${sheet ? "" : " closed"}`}>
+        <button type="button" className="sheet-handle" onClick={() => setSheet(!sheet)} aria-expanded={sheet}>{sheet ? "Hide panel" : "Edit pin"}</button>
+        <div className="tabs" role="tablist" aria-label="Editor panels">
+          {([["design", "Design"], ["photos", "Photos"], ["text", "Pinterest text"]] as const).map(([v, t]) => (
+            <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)}>{t}</button>
+          ))}
+        </div>
+
+        <fieldset className="panel-body" disabled={!p.editable}>
+          <div hidden={tab !== "design"} className="stack" style={{ gap: 22 }}>
+            {warnings.length ? <div className="notice warn small" role="status">{warnings.map((w) => <span key={w}>{w}<br /></span>)}</div> : null}
+
+            <section className="stack" style={{ gap: 10 }}>
+              <div className="row between">
+                <h2>Template</h2>
+                <span className="small muted">{style?.name ?? "Plain"}{edited ? " · edited" : ""}</span>
+              </div>
+              <div className="tpls">
+                {[{ id: "", name: "Plain", boxes: FALLBACK, background_url: null }, ...p.styles].map((s) => (
+                  <button key={s.id} type="button" aria-pressed={styleId === s.id} onClick={() => pickStyle(s.id)} title={s.name}>
+                    {thumb(s, 72)}
+                    <span className="small ellipsis">{s.name}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <button type="button" className="btn sm" onClick={shuffle} disabled={p.styles.length < 2}>Shuffle look</button>
+                <button type="button" className="btn sm" onClick={reset} disabled={!edited}>Reset to template</button>
+                <Submit className="btn sm" formAction={applyStyleToAll} pending="Applying…"
+                  onClick={(e) => { if (!confirm(`Use “${style?.name ?? "Plain"}” on every unscheduled pin of this article? Their own layout edits are replaced.`)) e.preventDefault(); }}>Apply to all pins</Submit>
+              </div>
+            </section>
+
+            {b ? (
+              <section className="stack props" style={{ gap: 14 }}>
+                <div className="row between">
+                  <h2>{label(boxes, sel!)}</h2>
+                  {free ? (
+                    <span className="row" style={{ gap: 4 }}>
+                      <button type="button" className="btn sm" onClick={() => order(1)}>Forward</button>
+                      <button type="button" className="btn sm" onClick={() => order(-1)}>Back</button>
+                      <button type="button" className="btn sm" onClick={() => add({ ...b, x: b.x + 30, y: b.y + 30 })}>Duplicate</button>
+                      <button type="button" className="btn sm danger" onClick={() => remove(sel!)}>Delete</button>
+                    </span>
+                  ) : null}
+                </div>
+
+                {b.kind !== "image" ? (
+                  <div className="stack" style={{ gap: 8 }}>
+                    <span className="lbl">Colour</span>
+                    <div className="swatches">
+                      {swatches.map((c) => <button key={c} type="button" style={{ background: c }} aria-label={c} aria-pressed={hex(b.kind === "panel" ? b.fill : b.color) === c} onClick={() => setColour(c)} />)}
+                      <input type="color" value={hex(b.kind === "panel" ? b.fill : b.color)} onChange={(e) => setColour(e.target.value)} aria-label="Pick any colour" />
+                      <button type="button" className="btn sm ghost" onClick={saveBrand} title="Keep this colour for every pin">Save to brand</button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {isText(b) ? (
+                  <label className="lbl">Letter spacing <span className="muted">{Math.round((b.spacing ?? 0) * 100)}</span>
+                    <input type="range" min={-5} max={30} value={Math.round((b.spacing ?? 0) * 100)} onChange={(e) => change({ spacing: +e.target.value / 100 }, false)} onPointerDown={() => change({}, true)} />
                   </label>
-                  <label className="field"><span>Corners <span className="hint">{b.radius ?? 0}</span></span>
+                ) : null}
+
+                {b.kind === "panel" ? (
+                  <>
+                    <label className="lbl">Transparency <span className="muted">{Math.round((1 - alpha(b.fill)) * 100)}%</span>
+                      <input type="range" min={0} max={90} value={Math.round((1 - alpha(b.fill)) * 100)} onChange={(e) => change({ fill: withAlpha(hex(b.fill), 1 - +e.target.value / 100) }, false)} onPointerDown={() => change({}, true)} />
+                    </label>
+                    <label className="lbl">Shadow
+                      <select value={shadow} onChange={(e) => change({ shadow: e.target.value === "none" ? undefined : e.target.value === "offset" ? "16px 16px 0 #1f4d4a" : "0 16px 40px rgba(0,0,0,0.28)" })}>
+                        <option value="none">None</option><option value="offset">Offset block</option><option value="soft">Soft</option>
+                      </select>
+                    </label>
+                  </>
+                ) : null}
+
+                {b.kind === "panel" || b.kind === "image" ? (
+                  <label className="lbl">Corners <span className="muted">{b.radius ?? 0}</span>
                     <input type="range" min={0} max={300} value={b.radius ?? 0} onChange={(e) => change({ radius: +e.target.value }, false)} onPointerDown={() => change({}, true)} />
                   </label>
-                </div>
-                <div className="grid2">
-                  <label className="field">Shadow
-                    <select value={shadow} onChange={(e) => change({ shadow: e.target.value === "none" ? undefined : e.target.value === "offset" ? "16px 16px 0 #1f4d4a" : "0 16px 40px rgba(0,0,0,0.28)" })}>
-                      <option value="none">None</option><option value="offset">Offset block</option><option value="soft">Soft</option>
-                    </select>
-                  </label>
-                  {shadow === "offset" ? <div className="field"><span>Shadow colour</span>{swatch(b.shadow!.trim().split(/\s+/).pop(), (c) => change({ shadow: `16px 16px 0 ${c}` }))}</div> : null}
-                </div>
-              </>
-            ) : null}
+                ) : null}
 
-            {b.kind === "image" ? (
-              <>
-                <div className="picker">
-                  {photos.map((u, i) => (
-                    <label key={u}>
-                      <input type="radio" name="builder-photo" checked={photo(b) === u} onChange={() => change({ src: u })} aria-label={`Photo ${i + 1} from the article`} />
-                      <img src={u} alt="" loading="lazy" />
-                      <span className="tick"><Icon name="check" size={14} /></span>
-                    </label>
+                {b.kind === "image" && photo(b) ? (
+                  <div className="stack" style={{ gap: 8 }}>
+                    <span className="lbl">Focus <span className="muted">click the part of the photo to keep in view</span></span>
+                    <button type="button" className="focus" aria-label="Set the photo's focus point"
+                      onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); change({ pos: `${Math.round((e.clientX - r.left) / r.width * 100)}% ${Math.round((e.clientY - r.top) / r.height * 100)}%` }); }}>
+                      <img src={photo(b)} alt="" />
+                      <span className="dot" style={{ left: (b.pos ?? "50% 50%").split(" ")[0], top: (b.pos ?? "50% 50%").split(" ")[1] }} />
+                    </button>
+                    <button type="button" className="btn sm" onClick={() => setTab("photos")}>Change photo</button>
+                  </div>
+                ) : null}
+              </section>
+            ) : <p className="small muted">Click anything on the pin to change it.</p>}
+
+            <section className="stack" style={{ gap: 6 }}>
+              <div className="row between">
+                <h2>Layers</h2>
+                <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />Unlock layout</label>
+              </div>
+              <div className="layers">
+                {boxes.map((_, i) => i).reverse().map((i) => (
+                  <button key={i} type="button" aria-pressed={sel === i} onClick={() => setSel(i)}>{label(boxes, i)}</button>
+                ))}
+              </div>
+              {free ? (
+                <div className="row" style={{ gap: 6 }}>
+                  <button type="button" className="btn sm" onClick={() => add({ kind: "panel", x: 250, y: 600, w: 500, h: 300, fill: "#ffffff", radius: 40 })}>+ Shape</button>
+                  <button type="button" className="btn sm" onClick={() => add({ kind: "image", x: 250, y: 500, w: 500, h: 500, n: 0, radius: 24 })}>+ Photo</button>
+                  {(["subline", "url"] as const).filter((x) => !boxes.some((y) => y.kind === x)).map((x) => (
+                    <button key={x} type="button" className="btn sm" onClick={() => add({ kind: x, x: 100, y: 1300, w: 800, h: 80, size: 40, color: "#ffffff" })}>+ {NAMES[x]}</button>
                   ))}
-                  <label className="up" htmlFor={`${p.formId}-photo`}>
-                    {upload ? <img src={upload} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 12 }} /> : <Icon name="upload" size={22} />}
-                    <span>Upload</span>
-                  </label>
                 </div>
-                <label className="field"><span>Corners <span className="hint">{b.radius ?? 0}</span></span>
-                  <input type="range" min={0} max={300} value={b.radius ?? 0} onChange={(e) => change({ radius: +e.target.value }, false)} onPointerDown={() => change({}, true)} />
-                </label>
+              ) : <p className="small muted">The template sets the elements. Unlock to add, remove or reorder them.</p>}
+            </section>
+          </div>
+
+          <div hidden={tab !== "photos"} className="stack" style={{ gap: 14 }}>
+            <p className="small muted">{b?.kind === "image" ? `Changing ${label(boxes, sel!)}.` : "Changes the first photo. Click a photo on the pin to choose another."}</p>
+            <div className="seg" role="tablist" aria-label="Photo source">
+              <button type="button" role="tab" aria-selected={source === "this"} onClick={() => setSource("this")}>This article · {p.photos.length}</button>
+              <button type="button" role="tab" aria-selected={source === "others"} onClick={() => setSource("others")}>Other articles</button>
+              <button type="button" role="tab" aria-selected={source === "upload"} onClick={() => setSource("upload")}>Upload</button>
+            </div>
+            {source === "this" ? (p.photos.length ? photoGrid(p.photos) : <p className="small muted">No photos were found on this article. Pick one from another article or upload one.</p>) : null}
+            {source === "others" ? (
+              <>
+                <label className="searchbox"><Icon name="search" size={18} /><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search articles" aria-label="Search articles" /></label>
+                {filtered.slice(0, 25).map((o) => (
+                  <details key={o.id} className="group" open={!!query}>
+                    <summary><strong>{o.title}</strong> <span className="muted">· {o.photos.length}</span></summary>
+                    {photoGrid(o.photos)}
+                  </details>
+                ))}
+                {!filtered.length ? <p className="small muted">No article matches “{query}”.</p> : null}
+                {filtered.length > 25 ? <p className="small muted">Showing 25 of {filtered.length}. Search to narrow it down.</p> : null}
               </>
             ) : null}
+            {source === "upload" ? (
+              <label htmlFor="pin-photo" className="drop">
+                {upload ? <img src={upload} alt="" /> : <Icon name="upload" size={24} />}
+                <span><strong>Choose a photo</strong><br /><span className="small muted">PNG, JPG or WebP, up to 4 MB. It joins this article’s photos when you save.</span></span>
+              </label>
+            ) : null}
+            <p className="small muted">Photos marked Used are already on another pin. Pinterest favours fresh images.</p>
           </div>
-        ) : <p className="small muted">Click anything on the pin, or a layer above, to change it.</p>}
-      </fieldset>
-    </section>
+
+          <div hidden={tab !== "text"} className="stack" style={{ gap: 16 }}>
+            <label className="lbl"><span className="lbl-head"><span>Headline on the pin</span>{count(text.headline.length, 80, 40)}</span>
+              <input name="headline" maxLength={80} value={text.headline} onChange={(e) => { setText({ ...text, headline: e.target.value }); touch(); }} />
+            </label>
+            <label className="lbl"><span className="lbl-head"><span>Subline</span>{count(text.subline.length, 100)}</span>
+              <input name="subline" maxLength={100} value={text.subline} onChange={(e) => { setText({ ...text, subline: e.target.value }); touch(); }} />
+            </label>
+            <label className="lbl"><span className="lbl-head"><span>Pinterest title <span className="muted">main keyword first</span></span>{count(meta.title.length, 100)}</span>
+              <input name="title" maxLength={100} value={meta.title} onChange={(e) => { setMeta({ ...meta, title: e.target.value }); touch(); }} />
+            </label>
+            <label className="lbl"><span className="lbl-head"><span>Description</span>{count(meta.description.length, 500)}</span>
+              <textarea name="description" rows={5} maxLength={500} value={meta.description} onChange={(e) => { setMeta({ ...meta, description: e.target.value }); touch(); }} />
+            </label>
+            <label className="lbl"><span className="lbl-head"><span>Alt text <span className="muted">describes the photo</span></span>{count(meta.alt_text.length, 500)}</span>
+              <input name="alt_text" maxLength={500} value={meta.alt_text} onChange={(e) => { setMeta({ ...meta, alt_text: e.target.value }); touch(); }} />
+            </label>
+            <div className="row" style={{ gap: 6 }}>
+              <Submit className="btn sm" formAction={regenerate} pending="Rewriting…" onClick={(e) => { if (dirty && !confirm("Rewrite this pin’s words? Unsaved changes are lost.")) e.preventDefault(); }}><Icon name="spark" size={16} />Rewrite this pin</Submit>
+              <Submit className="btn sm" formAction={regenerateAll} pending="Rewriting all…" onClick={(e) => { if (!confirm("Rewrite the words of every unscheduled pin of this article?")) e.preventDefault(); }}>Rewrite all pins</Submit>
+              <Submit className="btn sm danger" formAction={deletePin} pending="Deleting…" onClick={(e) => { if (!confirm("Delete this pin?")) e.preventDefault(); }}>Delete pin</Submit>
+            </div>
+          </div>
+        </fieldset>
+      </aside>
+    </form>
   );
 }
