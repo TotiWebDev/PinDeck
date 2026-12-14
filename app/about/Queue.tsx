@@ -31,7 +31,7 @@ export function Queue({ setup, placed: initial, drafts }: { setup: QSetup; place
       existing: placed.map((p) => ({ boardId: p.boardId, postId: p.postId, at: new Date(p.at) })),
       tz: setup.tz, slots: setup.slots, dailyCap: setup.dailyCap, minGapDays: setup.minGapDays, from: new Date(now),
     });
-    if (!spot) { setSaid(`${pin.title}: no free board or slot in the next 90 days.`); return; }
+    if (!spot) { setSaid(`${pin.title}: no free board or slot in the next year.`); return; }
     const row = { ...pin, boardId: spot.boardId, at: spot.at.toISOString() };
     setPlaced((p) => [...p, row]);
     setFresh(pin.id);

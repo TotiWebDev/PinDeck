@@ -48,3 +48,22 @@ test("skips boards with a daily cap of 0", () => {
   const out = plan({ ...base, boards: [{ id: "off", dailyCap: 0 }, { id: "on", dailyCap: 1 }], pins: pins.slice(0, 1), existing: [] });
   assert.deepEqual(out.map((p) => p.boardId), ["on"]);
 });
+
+test("with boardRepeatDays, a full set of boards is reused, oldest first, after the gap", () => {
+  const existing = [
+    { boardId: "a", postId: "post1", at: new Date("2026-11-20T08:00:00Z") },
+    { boardId: "b", postId: "post1", at: new Date("2026-11-10T08:00:00Z") },
+  ];
+  const two = base.boards.slice(0, 2);
+  assert.equal(plan({ ...base, boards: two, pins: pins.slice(0, 1), existing }).length, 0); // off by default
+  const out = plan({ ...base, boards: two, pins: pins.slice(0, 2), existing, boardRepeatDays: 30 });
+  assert.deepEqual(out.map((p) => p.boardId), ["b", "a"]);
+  assert.deepEqual(out.map((p) => localDate(p.at, tz)), ["2026-12-10", "2026-12-20"]);
+});
+
+test("a set time overrides board repeats, gaps and caps for the first pin", () => {
+  const existing = [{ boardId: "a", postId: "post1", at: new Date("2026-12-05T08:00:00Z") }];
+  const firstAt = new Date("2026-12-05T20:30:00Z");
+  const out = plan({ ...base, boards: [{ id: "a", dailyCap: 1 }], pins: pins.slice(0, 1), existing, firstAt });
+  assert.deepEqual(out, [{ pinId: "p1", boardId: "a", at: firstAt }]);
+});

@@ -88,15 +88,14 @@ function rankBoards(post: Post, boards: Board[], chosen?: string[]): Board[] {
 
 export async function schedulePins(pinIds: string[], mode: "auto" | "at" | "now", at?: Date, chosenBoards?: string[]) {
   const s = await getSettings();
-  // Pins that already have a live schedule are skipped, so scheduling twice never doubles up
-  const taken = new Set(must(await db.from("schedules").select("pin_id").in("pin_id", pinIds).neq("status", "failed")).map((r) => r.pin_id));
-  const pins = (must(await db.from("pins").select("id, post_id").in("id", pinIds)) as { id: string; post_id: string }[]).filter((p) => !taken.has(p.id));
+  // A pin may be scheduled again (long-term repinning); plan() keeps repeats minGapDays / boardRepeatDays apart
+  const pins = must(await db.from("pins").select("id, post_id").in("id", pinIds)) as { id: string; post_id: string }[];
   if (!pins.length) return { placed: 0, unplaced: 0, boardsFull: false, boards: 0 };
   const post = must(await db.from("posts").select("*").eq("id", pins[0].post_id).single()) as Post;
   const boards = rankBoards(post, await activeBoards(), chosenBoards);
   const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
   const rows = must(await db.from("schedules").select("board_id, publish_at, status, pins(post_id)").gte("publish_at", since).neq("status", "failed"));
-  // Boards that ever got this post count too, so a post is never pinned twice to one board
+  // Boards that ever got this post count too, so repeats on a board stay boardRepeatDays apart
   const ever = must(await db.from("schedules").select("board_id, publish_at, pins!inner(post_id)").eq("pins.post_id", post.id).neq("status", "failed"));
   const existing = [...rows, ...ever].map((r) => ({
     boardId: r.board_id as string, postId: (r.pins as unknown as { post_id: string }).post_id, at: new Date(r.publish_at as string),
@@ -105,15 +104,15 @@ export async function schedulePins(pinIds: string[], mode: "auto" | "at" | "now"
   const placements = plan({
     pins: pins.map((p) => ({ id: p.id, postId: p.post_id })),
     boards: boards.map((b) => ({ id: b.id, dailyCap: b.daily_cap })),
-    existing, tz: s.tz, slots: s.slots, dailyCap: s.daily_cap, minGapDays: s.min_gap_days,
+    existing, tz: s.tz, slots: s.slots, dailyCap: s.daily_cap, minGapDays: s.min_gap_days, boardRepeatDays: s.board_repeat_days,
     from: new Date(), firstAt: mode === "now" ? new Date() : mode === "at" ? at : undefined,
   });
   if (placements.length) {
     must(await db.from("schedules").insert(placements.map((p) => ({ pin_id: p.pinId, board_id: p.boardId, publish_at: p.at.toISOString() }))));
   }
-  // Why pins were left out: every board already has this article, or no free slot within 90 days
+  // Why pins were left out: every board already has this article, or no free slot within a year
   const used = new Set([...existing.filter((e) => e.postId === post.id).map((e) => e.boardId), ...placements.map((p) => p.boardId)]);
-  return { placed: placements.length, unplaced: pins.length - placements.length, boardsFull: boards.every((b) => used.has(b.id)), boards: boards.length };
+  return { placed: placements.length, unplaced: pins.length - placements.length, boardsFull: !s.board_repeat_days && boards.every((b) => used.has(b.id)), boards: boards.length };
 }
 
 /** Publishes due pins. Claims each row first so two overlapping runs never post the same pin twice. */
