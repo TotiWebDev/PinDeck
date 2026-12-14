@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Steps } from "@/components/Steps.tsx";
 import { Submit } from "@/components/Submit.tsx";
 
-type P = { id: string; headline: string; src: string; live: boolean };
+type P = { id: string; headline: string; src: string; live: boolean; when: string[] };
 type B = { id: string; name: string; suggested: boolean };
 
 /** Steps 3 and 4: choose pins, boards and time, then confirm. One form, so nothing is lost going back and forth. */
@@ -31,13 +31,18 @@ export function ScheduleForm({ action, postId, postUrl, pins, boards, tz, slot, 
             <div className="card-head" style={{ marginBottom: 16 }}><h2>Which pins?</h2><span className="chip">{picked.size} of {pins.length} ticked</span></div>
             <div className="pinrow">
               {pins.map((p, i) => (
-                <label key={p.id} className="check" style={{ flexDirection: "column", gap: 8, opacity: p.live ? 0.55 : 1 }}>
+                <div key={p.id} className="stack" style={{ gap: 6 }}>
+                <label className="check" style={{ flexDirection: "column", gap: 8, opacity: p.live ? 0.55 : 1 }}>
                   <img className="pinimg" src={p.src} alt="" style={{ outline: picked.has(p.id) ? "3px solid var(--accent)" : "none", outlineOffset: 2 }} />
                   <span className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
                     <input type="checkbox" name="pin_ids" value={p.id} checked={picked.has(p.id)} onChange={(e) => setPicked(toggle(picked, p.id, e.target.checked))} />
-                    <span className="small"><strong>Pin {i + 1}</strong>{p.live ? " · scheduled before, tick to push again" : ""}<br /><span className="muted">{p.headline}</span></span>
+                    <span className="small"><strong>Pin {i + 1}</strong><br /><span className="muted">{p.headline}</span></span>
                   </span>
                 </label>
+                <span className="small muted">{p.when.length ? p.when.map((w) => <span key={w}>{w}<br /></span>) : "Not scheduled yet"}</span>
+                {/* Only this pin, at a time the person picks: their time overrides gaps, caps and board repeats */}
+                <button type="button" className="btn sm" onClick={() => { setPicked(new Set([p.id])); setMode("at"); document.getElementById("when")?.scrollIntoView({ behavior: "smooth" }); }}>Pick a time for this pin</button>
+                </div>
               ))}
             </div>
           </fieldset>
@@ -57,12 +62,12 @@ export function ScheduleForm({ action, postId, postUrl, pins, boards, tz, slot, 
             </div>
           </fieldset>
         </div>
-        <fieldset className="card pad stack sticky" style={{ gap: 14 }}>
+        <fieldset id="when" className="card pad stack sticky" style={{ gap: 14 }}>
           <legend className="sr">When</legend>
           <h2>When?</h2>
           {[
             ["auto", "Spread over my open times", `One pin per time slot, ${gap} days apart, at most ${cap} a day.`],
-            ["at", "Start at a set time", "The first pin goes out then, the rest spread after it."],
+            ["at", "Start at a set time", "The first pin goes out exactly then on a board you tick, even past your gaps and limits. The rest spread after it."],
             ["now", "Publish the first pin now", "The rest are spread after it."],
           ].map(([v, t, n]) => (
             <label key={v} className="box check" style={{ background: mode === v ? "var(--accent-soft)" : undefined }}>

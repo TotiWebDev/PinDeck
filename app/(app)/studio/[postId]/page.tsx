@@ -73,7 +73,8 @@ export default async function Studio({ params, searchParams }: { params: Promise
         <Flash sp={sp} />
         <ScheduleForm
           action={schedule} postId={post.id} postUrl={post.url} editHref={base}
-          pins={pins.map((p) => ({ id: p.id, headline: p.headline, src: pinImagePath(p), live: live.has(p.id) }))}
+          pins={pins.map((p) => ({ id: p.id, headline: p.headline, src: pinImagePath(p), live: live.has(p.id),
+            when: scheds.filter((x) => x.pin_id === p.id && x.status !== "failed").map((x) => `${x.status === "published" ? "Published" : "Scheduled"} ${fmt(x.publish_at, s.tz)} · ${x.boards.name}`) }))}
           boards={boards.map((b) => ({ id: b.id, name: b.name, suggested: suggested.has(b.id) })).sort((a, b) => Number(b.suggested) - Number(a.suggested))}
           tz={s.tz} slot={s.slots[0] ?? "08:00"} tomorrow={addDays(localDate(new Date(), s.tz), 1)} gap={s.min_gap_days} cap={s.daily_cap}
         />

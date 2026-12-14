@@ -15,7 +15,7 @@ export type PlanInput = {
   /** Days before a board may get the same post again; 0 or unset = never. */
   boardRepeatDays?: number;
   from: Date;
-  /** "Pick a time" / "Publish now": the first pin goes out exactly then. */
+  /** "Pick a time" / "Publish now": the first pin goes out exactly then, on the top board, whatever the gaps and caps say. */
   firstAt?: Date;
   horizonDays?: number;
 };
@@ -40,13 +40,14 @@ export function plan(input: PlanInput): Placement[] {
     const same = busy.filter((b) => b.postId === pin.postId);
     const last = (id: string) => Math.max(...same.filter((b) => b.boardId === id).map((b) => b.at.getTime())); // -Infinity if unused
     const open = input.boards.filter((b) => b.dailyCap >= 1);
+    const manual = !!input.firstAt && out.length === 0; // the person's own time beats the board-repeat rule
     const board = open.find((b) => last(b.id) === -Infinity)
-      ?? (repeat > 0 ? [...open].sort((a, b) => last(a.id) - last(b.id))[0] : undefined);
+      ?? (repeat > 0 || manual ? [...open].sort((a, b) => last(a.id) - last(b.id))[0] : undefined);
     if (!board) continue;
     const boardDays = same.filter((b) => b.boardId === board.id).map((b) => localDate(b.at, tz));
 
-    if (input.firstAt && out.length === 0 && !boardDays.some((d) => Math.abs(dayDiff(d, localDate(input.firstAt!, tz))) < repeat)) {
-      const p = { pinId: pin.id, boardId: board.id, at: input.firstAt };
+    if (manual) {
+      const p = { pinId: pin.id, boardId: board.id, at: input.firstAt! };
       out.push(p);
       busy.push({ boardId: board.id, postId: pin.postId, at: p.at });
       continue;
