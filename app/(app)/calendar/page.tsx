@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon.tsx";
 import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
-import { reschedule, unschedule } from "@/app/actions.ts";
+import { publishNow, reschedule, unschedule } from "@/app/actions.ts";
 
 type Row = { id: string; publish_at: string; status: string; board_id: string; boards: { name: string }; pins: { id: string; title: string; updated_at: string; post_id: string } };
 const hm = (iso: string, tz: string) => fmt(iso, tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -109,6 +109,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                   </label>
                   <div className="row">
                     <Submit className="btn primary">Move</Submit>
+                    <Submit className="btn" formAction={publishNow} pending="Publishing…">Publish now</Submit>
                     <Link className="btn" href={`/studio/${editing.pins.post_id}`}>Edit pin</Link>
                     <Submit className="btn danger" formAction={unschedule}>Remove</Submit>
                   </div>

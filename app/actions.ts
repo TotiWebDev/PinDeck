@@ -173,6 +173,19 @@ export async function reschedule(form: FormData) {
   });
 }
 
+/** Calendar "Publish now": moves the pin to now (on the board picked in the form) and publishes what is due. */
+export async function publishNow(form: FormData) {
+  await run(str(form, "back", 200) || "/calendar", async () => {
+    const id = str(form, "schedule_id", 64);
+    must(await db.from("schedules").update({ publish_at: new Date().toISOString(), board_id: str(form, "board_id", 64), status: "scheduled", attempts: 0, error: null })
+      .eq("id", id).in("status", ["scheduled", "failed"]));
+    await publishDue();
+    const r = must(await db.from("schedules").select("status, error").eq("id", id).single());
+    if (r.status !== "published") throw new Error(r.error ? `Not published: ${r.error}` : "Not published yet; it will go out within 5 minutes.");
+    return "Published to Pinterest.";
+  });
+}
+
 export async function unschedule(form: FormData) {
   await run(str(form, "back", 200) || "/calendar", async () => {
     must(await db.from("schedules").delete().eq("id", str(form, "schedule_id", 64)).in("status", ["scheduled", "failed"]));
