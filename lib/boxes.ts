@@ -1,7 +1,7 @@
 import type { Box } from "./db.ts";
 
-const KINDS = ["image", "headline", "subline", "url", "panel"] as const;
-const FONTS = ["sans", "soft", "marker", "serif"] as const;
+const KINDS = ["image", "headline", "subline", "tagline", "text", "url", "panel"] as const;
+const FONTS = ["sans", "soft", "marker", "serif", "bubble", "brush", "script"] as const;
 const COLOR = /^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(,\s*[\d.]+\s*)?\))$/i;
 const SHADOW = /^[\d\s.pxrgba(),#a-f-]{1,80}$/i;
 const num = (v: unknown, min: number, max: number) => (typeof v === "number" && isFinite(v) ? Math.round(Math.min(max, Math.max(min, v)) * 100) / 100 : undefined);
@@ -22,6 +22,9 @@ export function cleanBoxes(raw: unknown, photos: string[] = []): Box[] {
     set("radius", num(b.radius, 0, 1000)); set("n", num(b.n, 0, 30));
     if (typeof b.color === "string" && COLOR.test(b.color)) out.color = b.color;
     if (typeof b.fill === "string" && COLOR.test(b.fill)) out.fill = b.fill;
+    if (typeof b.strokeColor === "string" && COLOR.test(b.strokeColor)) out.strokeColor = b.strokeColor;
+    set("stroke", num(b.stroke, 0, 30));
+    if (b.kind === "text" && typeof b.text === "string") out.text = b.text.replace(/\s+/g, " ").slice(0, 100);
     if (typeof b.shadow === "string" && SHADOW.test(b.shadow)) out.shadow = b.shadow;
     if (["left", "center", "right"].includes(b.align)) out.align = b.align;
     if (b.weight === 400 || b.weight === 700) out.weight = b.weight;

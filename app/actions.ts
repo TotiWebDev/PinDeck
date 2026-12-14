@@ -217,7 +217,7 @@ export async function savePin(form: FormData) {
       boxes = cleanBoxes(list, allowed);
     }
     must(await db.from("pins").update({
-      headline: str(form, "headline", 80), subline: str(form, "subline", 100), title: str(form, "title", 100),
+      headline: str(form, "headline", 80), subline: str(form, "subline", 100), tagline: str(form, "tagline", 40), title: str(form, "title", 100),
       description: str(form, "description", 500), alt_text: str(form, "alt_text", 500),
       template_id, ...(boxes !== undefined ? { boxes: boxes?.length ? boxes : null } : {}),
       updated_at: new Date().toISOString(),

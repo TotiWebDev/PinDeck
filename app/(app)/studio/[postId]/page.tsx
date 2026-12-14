@@ -120,7 +120,7 @@ export default async function Studio({ params, searchParams }: { params: Promise
         post={{ id: post.id, title: post.title, url: post.url }}
         each={pins.map((p) => ({
           pin: { id: p.id, title: p.title, description: p.description, alt_text: p.alt_text }, stamp: p.updated_at,
-          editable: !live.has(p.id), styleId: p.template_id ?? "", boxes: layout(p), photos: photoList(p, post), headline: p.headline, subline: p.subline,
+          editable: !live.has(p.id), styleId: p.template_id ?? "", boxes: layout(p), photos: photoList(p, post), headline: p.headline, subline: p.subline, tagline: p.tagline ?? "",
         }))}
         pins={pins.map((p) => ({ id: p.id, src: pinImagePath(p), status: status(p), href: `${base}?pin=${p.id}` }))}
         scheduleHref={`${base}?step=schedule`} drafts={pins.filter((p) => !live.has(p.id)).length}

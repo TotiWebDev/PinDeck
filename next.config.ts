@@ -7,6 +7,8 @@ const config: NextConfig = {
   outputFileTracingIncludes: { "/api/pins/[id]/image": [
     "./node_modules/@fontsource/dm-sans/files/*.woff", "./node_modules/@fontsource/fraunces/files/fraunces-latin-800-normal.woff",
     "./node_modules/@fontsource/permanent-marker/files/*.woff", "./node_modules/@fontsource/playfair-display/files/playfair-display-latin-700-italic.woff",
+    "./node_modules/@fontsource/chewy/files/chewy-latin-400-normal.woff", "./node_modules/@fontsource/kaushan-script/files/kaushan-script-latin-400-normal.woff",
+    "./node_modules/@fontsource/pacifico/files/pacifico-latin-400-normal.woff",
   ] },
 };
 

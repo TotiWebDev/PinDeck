@@ -1,6 +1,6 @@
 import type { Board, Post } from "./db.ts";
 
-export type PinCopy = { headline: string; subline: string; title: string; description: string; alt_text: string };
+export type PinCopy = { headline: string; subline: string; tagline: string; title: string; description: string; alt_text: string };
 export type CopyResult = { pins: PinCopy[]; board_ids: string[] };
 
 const schema = {
@@ -13,11 +13,12 @@ const schema = {
         properties: {
           headline: { type: "STRING", description: "On-image headline, max 40 characters" },
           subline: { type: "STRING", description: "On-image supporting line, max 60 characters" },
+          tagline: { type: "STRING", description: "Very short on-image extra line, max 25 characters: the exact place or a qualifier, e.g. 'In Hiriketiya', 'Italy', 'A local's guide'" },
           title: { type: "STRING", description: "Pinterest pin title, max 100 characters, main keyword first" },
           description: { type: "STRING", description: "Pinterest description, 200-480 characters, natural sentences, 2-3 keywords, no hashtags" },
           alt_text: { type: "STRING", description: "Describes the post's main photo for screen readers, max 200 characters" },
         },
-        required: ["headline", "subline", "title", "description", "alt_text"],
+        required: ["headline", "subline", "tagline", "title", "description", "alt_text"],
       },
     },
     board_ids: { type: "ARRAY", items: { type: "STRING" }, description: "Best matching board ids, best first" },
@@ -59,7 +60,7 @@ ${post.content_text.slice(0, 12000)}`;
   const valid = new Set(boards.map((b) => b.id));
   return {
     pins: out.pins.slice(0, count).map((p) => ({
-      headline: p.headline.slice(0, 60), subline: p.subline.slice(0, 80), title: p.title.slice(0, 100),
+      headline: p.headline.slice(0, 60), subline: p.subline.slice(0, 80), tagline: (p.tagline ?? "").slice(0, 40), title: p.title.slice(0, 100),
       description: p.description.slice(0, 500), alt_text: p.alt_text.slice(0, 500),
     })),
     board_ids: out.board_ids.filter((id) => valid.has(id)),
