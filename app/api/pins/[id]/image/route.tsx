@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
 import { db, type Box, type Pin, type Post, type Template } from "@/lib/db.ts";
 import { FALLBACK, FONTS, H, PinLayout, W, photoList } from "@/components/PinLayout.tsx";
 
@@ -12,7 +13,12 @@ async function load(url: string | null | undefined) {
   if (!url) return undefined;
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Could not load ${url} (${r.status})`);
-  return { type: r.headers.get("content-type") ?? "image/png", buf: await r.arrayBuffer() };
+  const type = r.headers.get("content-type") ?? "";
+  const buf = await r.arrayBuffer();
+  if (!type.startsWith("image/") || /^image\/(png|jpeg)/.test(type)) return { type: type || "image/png", buf }; // fonts pass through too
+  // The renderer draws only PNG and JPEG; WebP, AVIF etc. come out as an empty box, so convert them
+  const jpg = await sharp(Buffer.from(buf)).rotate().jpeg({ quality: 88 }).toBuffer();
+  return { type: "image/jpeg", buf: jpg.buffer.slice(jpg.byteOffset, jpg.byteOffset + jpg.byteLength) as ArrayBuffer };
 }
 const dataUrl = (r?: { type: string; buf: ArrayBuffer }) => r && `data:${r.type};base64,${Buffer.from(r.buf).toString("base64")}`;
 
