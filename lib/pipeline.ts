@@ -11,7 +11,7 @@ import { BUILT_IN } from "./styles.ts";
 const activeBoards = async () => must(await db.from("boards").select("*").eq("active", true)) as Board[];
 
 /** Gemini writes copy for `count` variations; each gets the next active style and its own photo from the article. */
-export async function makePins(postId: string, count?: number): Promise<Pin[]> {
+export async function makePins(postId: string, count?: number, onlyIfNone = false): Promise<Pin[]> {
   const s = await getSettings();
   let post = must(await db.from("posts").select("*").eq("id", postId).single()) as Post;
   // WordPress sync stores only titles and links: read the article's text and photos the first time pins are made
@@ -29,9 +29,13 @@ export async function makePins(postId: string, count?: number): Promise<Pin[]> {
   const boards = await activeBoards();
   const templates = await activeTemplates();
   const photos = [...new Set([post.image_url, ...(post.images ?? [])].filter((x): x is string => !!x))];
-  const existing = must(await db.from("pins").select("id").eq("post_id", postId)).length; // "Another pin" continues the rotation
   const n = count ?? s.pins_per_post;
   const copy = await writeCopy(post, boards, n, s.voice);
+  // Counted after Gemini, right before the insert: "Another pin" continues the rotation, and a sync running at the
+  // same time (Sync button + cron) that already drafted this post's pins makes autopilot stop here
+  const existing = must(await db.from("pins").select("id").eq("post_id", postId)).length;
+  // shortcut: two runs inserting within the same few ms can still both write; a unique claim column would close it if that ever happens
+  if (onlyIfNone && existing) return [];
   must(await db.from("posts").update({ board_ids: copy.board_ids }).eq("id", postId));
   return must(await db.from("pins").insert(copy.pins.map((c, i) => ({
     post_id: postId, ...c,
@@ -150,8 +154,7 @@ export async function importPosts() {
   if (s.autopilot && s.wp_last_sync) {
     for (const post of fresh) {
       try {
-        await makePins(post.id);
-        autopiloted.push(post.title);
+        if ((await makePins(post.id, undefined, true)).length) autopiloted.push(post.title);
       } catch (e) { errors.push(`${post.title}: ${e instanceof Error ? e.message : e}`); }
     }
   }

@@ -12,7 +12,7 @@ type P = { id: string; wp_id: number | null; title: string; url: string; image_u
 export default async function Posts({ searchParams }: { searchParams: Promise<Sp> }) {
   const sp = await searchParams;
   const s = await getSettings();
-  let q = db.from("posts").select("id, wp_id, title, url, image_url, categories, published_at, pins(id, schedules(status))").order("published_at", { ascending: false }).limit(300);
+  let q = db.from("posts").select("id, wp_id, title, url, image_url, categories, published_at, pins(id, schedules(status))").order("published_at", { ascending: false }).limit(2000); // matches the sync cap (20 pages of 100)
   if (sp.q) q = q.ilike("title", `%${sp.q.replace(/[%_]/g, "")}%`);
   const all = must(await q) as unknown as P[];
   const drafts = (p: P) => p.pins.filter((x) => !x.schedules.some((y) => y.status !== "failed")).length;
