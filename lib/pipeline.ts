@@ -139,7 +139,7 @@ export async function publishDue(limit = 10) {
 export async function importPosts() {
   const s = await getSettings();
   const started = new Date().toISOString();
-  const fresh = await syncPosts(!s.wp_last_sync);
+  const { fresh, backfilled } = await syncPosts();
   must(await db.from("settings").update({ wp_last_sync: started }).eq("id", 1));
   const autopiloted: string[] = [], errors: string[] = [];
   // First sync imports the back catalogue; autopilot only acts on posts published after that.
@@ -152,7 +152,7 @@ export async function importPosts() {
       } catch (e) { errors.push(`${post.title}: ${e instanceof Error ? e.message : e}`); }
     }
   }
-  return { imported: fresh.length, autopiloted, errors };
+  return { imported: fresh.length + backfilled, autopiloted, errors };
 }
 
 /** Cron entry: publish what is due first (so a slow import never delays it), then import. */
