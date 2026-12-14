@@ -11,11 +11,13 @@ import { Submit } from "@/components/Submit.tsx";
 import { fitText } from "@/lib/fit.ts";
 import { snapMove, snapResize } from "@/lib/snap.ts";
 import { over, parse, ratio, type RGBA } from "@/lib/contrast.ts";
-import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, applyStyleToAll, deletePin, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
+import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, saveTemplate as saveTemplateForm, applyStyleToAll, deletePin, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
 
 type Style = { id: string; name: string; boxes: Box[]; background_url: string | null };
 type Other = { id: string; title: string; photos: string[] };
+type Tpl = { id: string; name: string; active: boolean; background_url: string | null; font_url: string | null };
 type Props = {
+  tpl?: Tpl; // set: editing a template (Templates page) instead of a pin
   editable: boolean; host: string; styles: Style[]; styleId: string; boxes: Box[];
   photos: string[]; others: Other[]; used: string[]; brand: string[]; headline: string; subline: string;
   post: { id: string; title: string; url: string };
@@ -93,6 +95,16 @@ export function PinBuilder({ each, start, used, ...shared }: Omit<Props, keyof E
   return <Editor key={cur.pin.id + cur.stamp} {...shared} {...cur} used={mine} onSwitch={switchTo} brand={brand} onBrand={setBrand} styles={styles} onStyles={setStyles} />;
 }
 
+/** Templates page: the same editor on a template, previewed with a sample article's photos and words. */
+export function TemplateEditor({ tpl, boxes, photos, host, url, brand: start }: { tpl: Tpl; boxes: Box[]; photos: string[]; host: string; url: string; brand: string[] }) {
+  const [brand, setBrand] = useState(start);
+  return (
+    <Editor tpl={tpl} editable host={host} styles={[]} styleId="" boxes={boxes} photos={photos} others={[]} used={[]} brand={brand} onBrand={setBrand}
+      headline="48 hours in Porto: the perfect weekend" subline="Where to eat, stay and walk" post={{ id: "", title: tpl.name, url }}
+      pin={{ id: "", title: "", description: "", alt_text: "" }} pins={[]} scheduleHref="" drafts={0} onSwitch={() => {}} onStyles={() => {}} />
+  );
+}
+
 function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string[]) => void; onStyles: (s: Style[]) => void }) {
   const [boxes, setBoxes] = useState<Box[]>(p.boxes);
   const [styleId, setStyleId] = useState(p.styleId);
@@ -106,7 +118,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   const [tab, setTab] = useState<"design" | "photos" | "text">("design");
   const [source, setSource] = useState<"this" | "others" | "upload">("this");
   const [query, setQuery] = useState("");
-  const [free, setFree] = useState(false);
+  const [free, setFree] = useState(!!p.tpl); // a template is its layout: always unlocked
+  const [bg, setBg] = useState<string>(); // background picked for upload, previewed before Save
   const [safe, setSafe] = useState(false);
   const [typing, setTyping] = useState<number | null>(null);
   const [sheet, setSheet] = useState(false); // phone only: the panel starts folded so the pin shows
@@ -303,28 +316,37 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   );
 
   return (
-    <form action={savePin} className="studio">
+    <form action={p.tpl ? saveTemplateForm : savePin} className={`pinstudio${p.tpl ? " tplmode" : ""}`}>
       <input type="hidden" name="pin_id" value={p.pin.id} />
       <input type="hidden" name="post_id" value={p.post.id} />
-      <input type="hidden" name="template_id" value={styleId} />
-      {dirty ? <input type="hidden" name="boxes" value={JSON.stringify(boxes)} /> : null}
+      <input type="hidden" name="template_id" value={p.tpl ? p.tpl.id : styleId} />
+      {dirty || p.tpl ? <input type="hidden" name="boxes" value={JSON.stringify(boxes)} /> : null}
+      {p.tpl ? <input type="hidden" name="back" value={p.tpl.id ? `/templates/${p.tpl.id}` : "/templates"} /> : null}
       <input type="file" id="pin-photo" name="photo" accept=".png,.jpg,.jpeg,.webp" hidden
         onChange={(e) => { const f = e.target.files?.[0]; if (f) { setUpload(URL.createObjectURL(f)); usePhoto("upload"); } }} />
 
       <header className="studio-bar">
-        <Link href="/posts" className="back" onClick={leave}><Icon name="left" size={16} />Posts</Link>
-        <div className="grow">
-          <h1 className="ellipsis">{p.post.title}</h1>
-          <a className="small muted" href={p.post.url} target="_blank" rel="noreferrer">{p.host}</a>
-        </div>
+        <Link href={p.tpl ? "/templates" : "/posts"} className="back" onClick={leave}><Icon name="left" size={16} />{p.tpl ? "Templates" : "Posts"}</Link>
+        {p.tpl ? (
+          <div className="grow row" style={{ gap: 12 }}>
+            <h1 className="sr">{p.tpl.id ? `Edit template ${p.tpl.name}` : "New template"}</h1>
+            <input name="name" required maxLength={80} defaultValue={p.tpl.name} placeholder="Template name" aria-label="Template name" onChange={touch} style={{ flex: "1 1 220px", fontWeight: 700 }} />
+            <label className="row small" style={{ gap: 6 }}><input type="checkbox" name="active" defaultChecked={p.tpl.active} onChange={touch} />Use for new pins</label>
+          </div>
+        ) : (
+          <div className="grow">
+            <h1 className="ellipsis">{p.post.title}</h1>
+            <a className="small muted" href={p.post.url} target="_blank" rel="noreferrer">{p.host}</a>
+          </div>
+        )}
         <span className={`save-state${dirty ? " dirty" : ""}`} role="status">{!p.editable ? "Scheduled pins are locked" : dirty ? "Unsaved changes" : "All changes saved"}</span>
         <button type="button" className="btn icon" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (Ctrl/⌘ Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" /></svg></button>
         <button type="button" className="btn icon" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" /></svg></button>
-        <Submit className="btn dark" pending="Saving…" disabled={!p.editable || !dirty}>Save</Submit>
-        <Link className="btn primary" href={p.scheduleHref} onClick={leave}>Schedule {p.drafts} {p.drafts === 1 ? "pin" : "pins"}<Icon name="right" size={18} /></Link>
+        <Submit className="btn dark" pending="Saving…" disabled={!p.editable || (!dirty && !!p.tpl?.id)}>{p.tpl && !p.tpl.id ? "Add template" : "Save"}</Submit>
+        {p.tpl ? null : <Link className="btn primary" href={p.scheduleHref} onClick={leave}>Schedule {p.drafts} {p.drafts === 1 ? "pin" : "pins"}<Icon name="right" size={18} /></Link>}
       </header>
 
-      <nav className="studio-rail" aria-label="Pins of this article">
+      {p.tpl ? null : <nav className="studio-rail" aria-label="Pins of this article">
         {p.pins.map((x, i) => (
           <Link key={x.id} href={x.href} onClick={(e) => { e.preventDefault(); if (x.id !== p.pin.id && (!dirty || confirm("Leave without saving? Your changes to this pin are lost."))) p.onSwitch(x.id); }} aria-current={x.id === p.pin.id ? "page" : undefined}>
             <img src={x.src} alt={`Pin ${i + 1}`} />
@@ -332,7 +354,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
           </Link>
         ))}
         <Submit className="btn sm new" formAction={addVariation} pending="Writing…" formNoValidate onClick={(e) => leave(e)}>+ New pin</Submit>
-      </nav>
+      </nav>}
 
       <main className="studio-canvas">
         <div className="textbar-slot">{isText(b) && p.editable ? (
@@ -356,7 +378,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
 
         <div ref={stage} className="stage" onPointerDown={() => { setSel(null); setTyping(null); }}>
           <div style={{ width: W, height: H, transform: `scale(${k})`, transformOrigin: "0 0", position: "absolute", left: 0, top: 0 }}>
-            <PinLayout boxes={boxes} photo={photo} background={style?.background_url ?? undefined} text={(x) => (typing !== null && x === boxes[typing] ? "" : words(x))} />
+            <PinLayout boxes={boxes} photo={photo} background={(p.tpl ? bg ?? p.tpl.background_url : style?.background_url) ?? undefined} text={(x) => (typing !== null && x === boxes[typing] ? "" : words(x))} />
             {boxes.map((x, i) => (
               <div key={i} className={`hit${sel === i ? " on" : ""}`} title={label(boxes, i)}
                 style={{ left: x.x, top: x.y, width: x.w, height: x.h, outlineWidth: 2 / k, outlineOffset: 1 / k }}
@@ -394,7 +416,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
 
       <aside className={`studio-panel${sheet ? "" : " closed"}`}>
         <button type="button" className="sheet-handle" onClick={() => setSheet(!sheet)} aria-expanded={sheet}>{sheet ? "Hide panel" : "Edit pin"}</button>
-        <div className="tabs" role="tablist" aria-label="Editor panels">
+        <div className="tabs" role="tablist" aria-label="Editor panels" hidden={!!p.tpl}>
           {([["design", "Design"], ["photos", "Photos"], ["text", "Pinterest text"]] as const).map(([v, t]) => (
             <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)}>{t}</button>
           ))}
@@ -404,7 +426,17 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
           <div hidden={tab !== "design"} className="stack" style={{ gap: 22 }}>
             {warnings.length ? <div className="notice warn small" role="status">{warnings.map((w) => <span key={w}>{w}<br /></span>)}</div> : null}
 
-            <section className="stack" style={{ gap: 10 }}>
+            {p.tpl ? (
+              <section className="stack" style={{ gap: 12 }}>
+                <h2>Background and font</h2>
+                <label className="lbl">Background <span className="muted">PNG or JPG, 1000 × 1500. A Canva design without its photo and text works well.{p.tpl.background_url ? " One is uploaded; choose a file to replace it." : ""}</span>
+                  <input type="file" name="background" accept=".png,.jpg,.jpeg" onChange={(e) => { const f = e.target.files?.[0]; setBg(f ? URL.createObjectURL(f) : undefined); touch(); }} />
+                </label>
+                <label className="lbl">Brand font <span className="muted">TTF, OTF or WOFF; replaces Clean sans on pins of this template.{p.tpl.font_url ? " One is uploaded." : ""}</span>
+                  <input type="file" name="font" accept=".ttf,.otf,.woff" onChange={touch} />
+                </label>
+              </section>
+            ) : <section className="stack" style={{ gap: 10 }}>
               <div className="row between">
                 <h2>Template</h2>
                 <span className="small muted">{style?.name ?? "Plain"}{edited ? " · edited" : ""}</span>
@@ -424,7 +456,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
                 <Submit className="btn sm" formAction={applyStyleToAll} pending="Applying…"
                   onClick={(e) => { if (!confirm(`Use “${style?.name ?? "Plain"}” on every unscheduled pin of this article? Their own layout edits are replaced.`)) e.preventDefault(); }}>Apply to all pins</Submit>
               </div>
-            </section>
+            </section>}
 
             {b ? (
               <section className="stack props" style={{ gap: 14 }}>
@@ -476,7 +508,15 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
                   </label>
                 ) : null}
 
-                {b.kind === "image" && photo(b) ? (
+                {b.kind === "image" && p.tpl ? (
+                  <label className="lbl">Photo slot <span className="muted">which of the article’s photos fills this box</span>
+                    <select value={b.n ?? 0} onChange={(e) => change({ n: +e.target.value, src: undefined })}>
+                      {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{["1st", "2nd", "3rd", "4th", "5th", "6th"][n]} photo{n ? "" : " (the pin’s own)"}</option>)}
+                    </select>
+                  </label>
+                ) : null}
+
+                {b.kind === "image" && photo(b) && !p.tpl ? (
                   <div className="stack" style={{ gap: 8 }}>
                     <span className="lbl">Focus <span className="muted">click the part of the photo to keep in view</span></span>
                     <button type="button" className="focus" aria-label="Set the photo's focus point"
@@ -493,7 +533,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
             <section className="stack" style={{ gap: 6 }}>
               <div className="row between">
                 <h2>Layers</h2>
-                <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />Unlock layout</label>
+                {p.tpl ? null : <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />Unlock layout</label>}
               </div>
               <div className="layers">
                 {boxes.map((_, i) => i).reverse().map((i) => (

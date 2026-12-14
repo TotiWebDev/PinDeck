@@ -5,7 +5,7 @@ import { Icon, type IconName } from "@/components/Icon.tsx";
 import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
-import { createPinsForPost, retry } from "@/app/actions.ts";
+import { createPinsForPost, retry, retryAll } from "@/app/actions.ts";
 
 type Row = { id: string; publish_at: string; status: string; error: string | null; boards: { name: string }; pins: { id: string; title: string; headline: string; updated_at: string; posts: { id: string; title: string } } };
 const SEL = "id, publish_at, status, error, boards(name), pins(id, title, headline, updated_at, posts(id, title))";
@@ -19,9 +19,10 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const dayEnd = zonedToUtc(addDays(today, 1), "00:00", s.tz).toISOString();
   const weekEnd = zonedToUtc(addDays(today, 7), "00:00", s.tz).toISOString();
 
-  const [todayRows, failed, week, publishedWeek, pinsRes, latest] = await Promise.all([
+  const [todayRows, failed, failedCount, week, publishedWeek, pinsRes, latest] = await Promise.all([
     db.from("schedules").select(SEL).gte("publish_at", dayStart).lt("publish_at", dayEnd).order("publish_at"),
     db.from("schedules").select(SEL).eq("status", "failed").order("publish_at", { ascending: false }).limit(5),
+    db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "failed"),
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "scheduled").lt("publish_at", weekEnd),
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "published").gte("published_at", zonedToUtc(addDays(today, -7), "00:00", s.tz).toISOString()),
     db.from("pins").select("id, updated_at, headline, posts(id, title), schedules(status)").order("created_at", { ascending: false }),
@@ -38,7 +39,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     ["Scheduled", week.count ?? 0, `next 7 days · aim ${s.daily_cap * 7}`, "/calendar", "calendar", "scheduled"],
     ["To review", drafts.length, `pins from ${byPost.size} ${byPost.size === 1 ? "article" : "articles"}`, "/posts?filter=review", "posts", "draft"],
     ["Published", publishedWeek.count ?? 0, "last 7 days", "/history?f=published", "check", "published"],
-    ["Failed", fails.length, fails.length ? "need you" : "all good", "/history?f=failed", "alert", fails.length ? "failed" : ""],
+    ["Failed", failedCount.count ?? fails.length, fails.length ? "need you" : "all good", "/history?f=failed", "alert", fails.length ? "failed" : ""],
   ];
 
   return (
@@ -50,6 +51,17 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
         </div>
       </div>
       <Flash sp={sp} />
+      {fails.length ? (
+        <section className="notice failbar" role="alert" aria-labelledby="fail-h">
+          <Icon name="alert" size={22} />
+          <div className="grow">
+            <strong id="fail-h">{failedCount.count ?? fails.length} {(failedCount.count ?? fails.length) === 1 ? "pin" : "pins"} could not be published</strong>
+            <p className="small">Latest: “{fails[0].pins.title}” on {fails[0].boards.name}: {fails[0].error}</p>
+          </div>
+          <form action={retryAll}><input type="hidden" name="back" value="/" /><Submit className="btn sm primary" pending="Retrying…">Retry all</Submit></form>
+          <Link className="btn sm" href="/history?f=failed">See them</Link>
+        </section>
+      ) : null}
 
       <section className="kpis" aria-label="At a glance">
         {kpis.map(([label, v, note, href, icon, cls]) => (
@@ -126,7 +138,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
                   <strong>{r.pins.title}</strong>
                   <span className="small" style={{ color: "var(--status-failed-ink)" }}>{r.boards.name}: {r.error}</span>
                   <div className="row" style={{ gap: 6 }}>
-                    <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><Submit className="btn sm primary">Retry</Submit></form>
+                    <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><input type="hidden" name="back" value="/" /><Submit className="btn sm primary" pending="Retrying…">Retry</Submit></form>
                     <Link className="btn sm" href={`/studio/${r.pins.posts.id}`}>Edit pin</Link>
                   </div>
                 </div>

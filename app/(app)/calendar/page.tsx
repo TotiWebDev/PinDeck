@@ -6,6 +6,7 @@ import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { publishNow, reschedule, unschedule } from "@/app/actions.ts";
+import { CalendarGrid } from "./CalendarGrid.tsx";
 
 type Row = { id: string; publish_at: string; status: string; board_id: string; boards: { name: string }; pins: { id: string; title: string; updated_at: string; post_id: string } };
 const hm = (iso: string, tz: string) => fmt(iso, tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -65,28 +66,17 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
               <Link className="btn sm icon" href={`/calendar?m=${next}`} aria-label="Next month"><Icon name="right" size={18} /></Link>
             </div>
           </div>
-          <div className="cal">
-            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="dow">{d}</div>)}
-            {days.map((d) => {
-              const items = byDay.get(d) ?? [];
-              const live = items.filter((r) => r.status !== "failed").length;
-              return (
-                <Link key={d} href={`/calendar?m=${month}&day=${d}`} aria-current={d === selected ? "date" : undefined}
-                  className={["day", d === today ? "today" : "", d.startsWith(month) ? "" : "out"].join(" ")}
-                  aria-label={`${fmt(d + "T12:00:00Z", "UTC", { weekday: "long", day: "numeric", month: "long" })}: ${items.length} pins`}>
-                  <span className="row" style={{ justifyContent: "space-between", gap: 4 }}>
-                    <span className="d">{Number(d.slice(8))}</span>
-                    {d.startsWith(month) && d >= today ? <span className="c">{live}/{s.daily_cap}</span> : null}
-                  </span>
-                  <span className="pins">
-                    {items.slice(0, 6).map((r) => <img key={r.id} className={`thumb ${r.status}`} src={pinImagePath(r.pins)} alt="" />)}
-                    {items.length > 6 ? <span className="c">+{items.length - 6}</span> : null}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-          <p className="small muted" style={{ marginTop: 14 }}>Green ring: published. Red ring: failed. The count is pins still going out against your daily aim.</p>
+          <CalendarGrid today={today} back={back} days={days.map((d) => {
+            const items = byDay.get(d) ?? [];
+            return {
+              d, href: `/calendar?m=${month}&day=${d}`, current: d === selected,
+              className: ["day", d === today ? "today" : "", d.startsWith(month) ? "" : "out"].join(" "),
+              label: `${fmt(d + "T12:00:00Z", "UTC", { weekday: "long", day: "numeric", month: "long" })}: ${items.length} pins`,
+              count: d.startsWith(month) && d >= today ? `${items.filter((r) => r.status !== "failed").length}/${s.daily_cap}` : undefined,
+              items: items.map((r) => ({ id: r.id, src: pinImagePath(r.pins), status: r.status, time: hm(r.publish_at, s.tz), board: r.board_id, title: r.pins.title })),
+            };
+          })} />
+          <p className="small muted" style={{ marginTop: 14 }}>Drag a scheduled pin to another day to move it (same time and board). Green ring: published. Red ring: failed. The count is pins still going out against your daily aim.</p>
         </section>
 
         <aside className="stack sticky">

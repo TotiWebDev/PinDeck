@@ -352,8 +352,20 @@ export async function unschedule(form: FormData) {
   });
 }
 
+/** Retries every failed pin except interrupted ones, which may already be live on Pinterest (a person checks those). */
+export async function retryAll(form: FormData) {
+  await run(str(form, "back", 200) || "/", async () => {
+    const ids = must(await db.from("schedules").select("id, error").eq("status", "failed"))
+      .filter((x) => !String(x.error ?? "").startsWith("Interrupted")).map((x) => x.id);
+    if (!ids.length) return "Nothing to retry.";
+    must(await db.from("schedules").update({ status: "scheduled", attempts: 0, error: null, publish_at: new Date().toISOString() }).in("id", ids).eq("status", "failed"));
+    const r = await publishDue(ids.length);
+    return r.failed ? `${r.ok} published, ${r.failed} failed again: see the error.` : `${r.ok} published.`;
+  });
+}
+
 export async function retry(form: FormData) {
-  await run("/history", async () => {
+  await run(str(form, "back", 200) || "/history", async () => {
     must(await db.from("schedules").update({ status: "scheduled", attempts: 0, error: null, publish_at: new Date().toISOString() })
       .eq("id", str(form, "schedule_id", 64)).eq("status", "failed"));
     const r = await publishDue();
@@ -394,9 +406,10 @@ async function upload(file: FormDataEntryValue | null, folder: string, allowed: 
 }
 
 export async function saveTemplate(form: FormData) {
-  await run("/templates", async () => {
+  const back = str(form, "back", 200);
+  await run(back.startsWith("/templates") ? back : "/templates", async () => {
     let boxes: Box[];
-    try { boxes = cleanBoxes(JSON.parse(str(form, "boxes", 20000) || "[]")); } catch { throw new Error("Boxes must be a valid JSON list."); }
+    try { boxes = cleanBoxes(JSON.parse(str(form, "boxes", 100_000) || "[]")); } catch { throw new Error("The layout could not be read. Reload and try again."); }
     const background_url = await upload(form.get("background"), "backgrounds", /\.(png|jpe?g)$/i);
     const font_url = await upload(form.get("font"), "fonts", /\.(ttf|otf|woff)$/i); // the renderer cannot read woff2
     const id = str(form, "template_id", 64);
