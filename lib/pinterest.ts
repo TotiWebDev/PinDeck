@@ -4,7 +4,7 @@ import { db, getSettings, must } from "./db.ts";
 const API = () => (process.env.PINTEREST_API_BASE?.trim() || "https://api.pinterest.com/v5").replace(/\/$/, "");
 // Sandbox tokens come from the sandbox host (Pinterest sandbox docs), so the token URL follows the API base.
 const TOKEN_URL = () => `${API()}/oauth/token`;
-// Only what the app calls: list/create boards, create pins, read the username
+// Only what the app calls: list/create boards, create pins, read the username and each published pin's analytics
 // pins:read too: Pinterest refuses POST /pins without it. *_secret: list secret boards and pin to them.
 // boards:write_secret is left out: the app only ever creates public boards.
 export const SCOPES = "boards:read,boards:read_secret,boards:write,pins:read,pins:read_secret,pins:write,pins:write_secret,user_accounts:read";
@@ -100,4 +100,15 @@ export async function createPin(p: { boardId: string; title: string; description
       media_source: { source_type: "image_url", url: p.imageUrl },
     }),
   });
+}
+
+export type DayMetrics = { date: string; impressions: number; pin_clicks: number; outbound_clicks: number; saves: number };
+
+/** Daily analytics for one of the account's pins (dates YYYY-MM-DD, UTC; Pinterest keeps 90 days). Needs pins:read. */
+export async function pinAnalytics(pinId: string, start: string, end: string): Promise<DayMetrics[]> {
+  const q = new URLSearchParams({ start_date: start, end_date: end, metric_types: "IMPRESSION,PIN_CLICK,OUTBOUND_CLICK,SAVE" });
+  const res = await api<{ all?: { daily_metrics?: { date: string; metrics?: Record<string, number> }[] } }>(`/pins/${encodeURIComponent(pinId)}/analytics?${q}`);
+  return (res.all?.daily_metrics ?? []).map(({ date, metrics: m = {} }) => ({
+    date, impressions: m.IMPRESSION ?? 0, pin_clicks: m.PIN_CLICK ?? 0, outbound_clicks: m.OUTBOUND_CLICK ?? 0, saves: m.SAVE ?? 0,
+  }));
 }

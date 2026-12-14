@@ -23,7 +23,7 @@ Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini
 
 ## Setup
 
-1. **Database.** In the Supabase SQL editor, run the files in `supabase/migrations/` in order (`0001_init.sql`, `0002_grant_service_role.sql`, `0003_drop_publish_log.sql`, `0004_posts_from_urls.sql`, `0005_pin_layouts.sql`). It creates the tables and the public `templates` storage bucket. If the project already has tables called `settings`, `boards`, `posts`, `pins`, `templates` or `schedules` (for example from an earlier app), use a fresh project instead.
+1. **Database.** In the Supabase SQL editor, run the files in `supabase/migrations/` in order (`0001_init.sql`, `0002_grant_service_role.sql`, `0003_drop_publish_log.sql`, `0004_posts_from_urls.sql`, `0005_pin_layouts.sql` … `0010_pin_stats.sql`). It creates the tables and the public `templates` storage bucket. If the project already has tables called `settings`, `boards`, `posts`, `pins`, `templates` or `schedules` (for example from an earlier app), use a fresh project instead.
 2. **Environment.** Copy `.env.example` to `.env.local` and fill it in. The Supabase service role key is under Project Settings → API.
 3. **Run locally.**
    ```bash

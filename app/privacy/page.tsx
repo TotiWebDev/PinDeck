@@ -54,7 +54,7 @@ export default function Privacy() {
           <div>
           <h2 id="stores">What data it stores</h2>
           <ul className="measure">
-            <li><strong>Pinterest:</strong> an access token for the owner’s account, the owner’s username, the names and IDs of their boards, and the IDs of pins the app created.</li>
+            <li><strong>Pinterest:</strong> an access token for the owner’s account, the owner’s username, the names and IDs of their boards, the IDs of pins the app created, and those pins’ daily impressions, clicks and saves (shown only to the owner, to see which boards, styles and posting times work best).</li>
             <li><strong>WordPress:</strong> the public title, text, categories, link and featured image of the owner’s published posts.</li>
             <li><strong>Articles added by link:</strong> the public title, description, text and photo addresses of each web page the owner pastes in to make pins from.</li>
             <li><strong>App content:</strong> the pin text, images, templates and publishing schedule the owner creates.</li>

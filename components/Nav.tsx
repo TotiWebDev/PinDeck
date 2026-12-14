@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/Icon.tsx";
 
 const GROUPS: [string, [string, string, IconName][]][] = [
-  ["Publish", [["/", "Today", "home"], ["/posts", "Posts and pins", "posts"], ["/calendar", "Calendar", "calendar"], ["/history", "History", "history"]]],
+  ["Publish", [["/", "Today", "home"], ["/posts", "Posts and pins", "posts"], ["/calendar", "Calendar", "calendar"], ["/history", "History", "history"], ["/insights", "Insights", "spark"]]],
   ["Set up", [["/boards", "Boards", "boards"], ["/templates", "Templates", "templates"], ["/settings", "Settings", "settings"]]],
 ];
 

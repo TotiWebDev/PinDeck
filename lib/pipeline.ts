@@ -5,6 +5,7 @@ import { createPin } from "./pinterest.ts";
 import { pinImageUrl, pinLink } from "./pinimage.ts";
 import { nextAttempt } from "./retry.ts";
 import { syncPosts } from "./wordpress.ts";
+import { syncStats } from "./stats.ts";
 import { fetchPage } from "./extract.ts";
 import { BUILT_IN } from "./styles.ts";
 
@@ -162,8 +163,11 @@ export async function importPosts() {
   return { imported: fresh.length, autopiloted, errors };
 }
 
-/** Cron entry: publish what is due first (so a slow import never delays it), then import. */
+/** Cron entry: publish what is due first (so a slow import never delays it), then import, then fetch pin analytics. */
 export async function tick() {
   const published = await publishDue();
-  return { ...published, ...(await importPosts()) };
+  const imported = await importPosts();
+  // Analytics are a nice-to-have: their failure must not hide what was published and imported
+  const stats = await syncStats().catch((e) => ({ statsErrors: [e instanceof Error ? e.message : String(e)] }));
+  return { ...published, ...imported, ...stats };
 }

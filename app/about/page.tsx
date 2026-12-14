@@ -143,7 +143,7 @@ export default function About() {
               <li>Publishes a pin the owner didn’t tick</li>
               <li>Reads other people’s pins or boards</li>
               <li>Follows, saves, comments or messages</li>
-              <li>Creates ads or reads analytics</li>
+              <li>Creates ads or reads analytics of pins it didn’t publish</li>
               <li>Shares or sells any data</li>
             </ul>
           </div>
