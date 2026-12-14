@@ -14,14 +14,17 @@ const activeBoards = async () => must(await db.from("boards").select("*").eq("ac
 export async function makePins(postId: string, count?: number): Promise<Pin[]> {
   const s = await getSettings();
   let post = must(await db.from("posts").select("*").eq("id", postId).single()) as Post;
-  // Posts imported before photos were collected only know their featured image: read the article once more
-  if ((post.images ?? []).length < 2) {
+  // WordPress sync stores only titles and links: read the article's text and photos the first time pins are made
+  if (!post.content_text || (post.images ?? []).length < 2) {
     try {
       const page = await fetchPage(post.url);
-      if (page.images.length > (post.images ?? []).length) {
-        post = must(await db.from("posts").update({ images: page.images, image_url: post.image_url ?? page.image_url }).eq("id", postId).select("*").single()) as Post;
-      }
-    } catch { /* the article stays as it is; pins still get its featured image */ }
+      post = must(await db.from("posts").update({
+        images: page.images.length > (post.images ?? []).length ? page.images : post.images,
+        image_url: post.image_url ?? page.image_url,
+        content_text: post.content_text || page.content_text,
+        excerpt: post.excerpt || page.excerpt,
+      }).eq("id", postId).select("*").single()) as Post;
+    } catch { /* the article stays as it is; Gemini works from the title */ }
   }
   const boards = await activeBoards();
   const templates = await activeTemplates();
@@ -139,7 +142,7 @@ export async function publishDue(limit = 10) {
 export async function importPosts() {
   const s = await getSettings();
   const started = new Date().toISOString();
-  const { fresh, backfilled } = await syncPosts();
+  const fresh = await syncPosts();
   must(await db.from("settings").update({ wp_last_sync: started }).eq("id", 1));
   const autopiloted: string[] = [], errors: string[] = [];
   // First sync imports the back catalogue; autopilot only acts on posts published after that.
@@ -152,7 +155,7 @@ export async function importPosts() {
       } catch (e) { errors.push(`${post.title}: ${e instanceof Error ? e.message : e}`); }
     }
   }
-  return { imported: fresh.length + backfilled, autopiloted, errors };
+  return { imported: fresh.length, autopiloted, errors };
 }
 
 /** Cron entry: publish what is due first (so a slow import never delays it), then import. */
