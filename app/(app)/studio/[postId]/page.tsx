@@ -106,7 +106,8 @@ export default async function Studio({ params, searchParams }: { params: Promise
     db.from("pins").select("id, image_url, boxes")
       .then((r) => (must(r) as Pick<Pin, "id" | "image_url" | "boxes">[]).flatMap((p) => [p.image_url, ...(p.boxes ?? []).map((b) => b.src)].filter((x): x is string => !!x).map((u): [string, string] => [u, p.id]))),
   ]);
-  const status = (p: Pin) => scheds.filter((x) => x.pin_id === p.id && x.status !== "failed").map((x) => `${x.status === "published" ? "Published" : "Scheduled"} ${fmt(x.publish_at, s.tz)}`)[0] ?? "Draft";
+  // A pin that is queued again shows its next time, not the old published one
+  const status = (p: Pin) => scheds.filter((x) => x.pin_id === p.id && x.status !== "failed").sort((a, b) => Number(a.status === "published") - Number(b.status === "published")).map((x) => `${x.status === "published" ? "Published" : "Scheduled"} ${fmt(x.publish_at, s.tz)}`)[0] ?? "Draft";
 
   const layout = (p: Pin) => {
     const tpl = templates.find((t) => t.id === p.template_id);

@@ -223,6 +223,8 @@ tbody tr:hover{background:#fbfbfc}
 .rail-item:hover .rail-del,.rail-del:focus-visible{opacity:1}.rail-del:hover{background:var(--negative)}
 @media (hover:none){.rail-del{opacity:1}}
 .studio-rail .new{width:100%;border:2px dashed var(--control);background:var(--surface)}
+.studio-rail summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)}
+.studio-rail details>div{display:flex;flex-direction:column;gap:14px;margin-top:10px}
 .studio-canvas{background:var(--ground);display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 24px;min-width:0;position:relative}
 .textbar-slot{min-height:48px;display:flex;justify-content:center;position:sticky;top:calc(var(--shell-topbar-height) + 8px);z-index:3}
 .textbar{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:6px;background:var(--surface);border-radius:var(--radius-pill);box-shadow:var(--shadow-float)}
@@ -295,7 +297,7 @@ tbody tr:hover{background:#fbfbfc}
 @media (max-width:900px){
   .pinstudio{display:flex;flex-direction:column;min-height:0;overflow:visible}
   .studio-rail{flex-direction:row;border-right:0;border-bottom:1px solid var(--border);overflow-x:auto;padding:10px 12px}
-  .studio-rail .rail-item{flex:0 0 72px}.studio-rail .new{flex:0 0 auto;width:auto;align-self:center}
+  .studio-rail .rail-item{flex:0 0 72px}.studio-rail details>div{flex-direction:row}.studio-rail details{flex:0 0 auto;align-self:center}.studio-rail .new{flex:0 0 auto;width:auto;align-self:center}
   .studio-canvas{padding:16px 12px 120px}
   .stage{width:100%;max-width:420px;min-width:0}
   .studio-panel{position:fixed;left:0;right:0;bottom:0;z-index:20;max-height:62vh;background:var(--surface);border:0;border-radius:24px 24px 0 0;box-shadow:0 -8px 28px rgba(22,23,26,.16)}
