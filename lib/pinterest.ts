@@ -5,7 +5,8 @@ const API = () => (process.env.PINTEREST_API_BASE?.trim() || "https://api.pinter
 // Sandbox tokens come from the sandbox host (Pinterest sandbox docs), so the token URL follows the API base.
 const TOKEN_URL = () => `${API()}/oauth/token`;
 // Only what the app calls: list/create boards, create pins, read the username
-export const SCOPES = "boards:read,boards:write,pins:write,user_accounts:read";
+// pins:read too: Pinterest refuses POST /pins without it
+export const SCOPES = "boards:read,boards:write,pins:read,pins:write,user_accounts:read";
 export const redirectUri = () => `${process.env.APP_URL}/api/pinterest/callback`;
 
 export function authorizeUrl(state: string): string {

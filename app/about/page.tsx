@@ -122,6 +122,7 @@ export default function About() {
               <summary>Create pins</summary>
               <dl>
                 <dt>Only pins the owner ticked, each at the time it was given.</dt><dd>pins:write</dd>
+                <dt>Pinterest requires it alongside pins:write to create a pin; the app reads no pins.</dt><dd>pins:read</dd>
                 <dt>Each pin links to the owner’s own article.</dt><dd>One per slot</dd>
               </dl>
             </details>
