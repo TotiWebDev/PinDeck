@@ -377,7 +377,9 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
       </header>
 
       {p.tpl ? null : <nav className="studio-rail" aria-label="Pins of this article">
-        {p.pins.map((x, i) => (
+        {/* Drafts first, newest on top, then scheduled and published pins folded away */}
+        {(() => {
+          const item = (x: (typeof p.pins)[number]) => { const i = p.pins.indexOf(x); return (
           <div key={x.id} className="rail-item">
           <Link href={x.href} onClick={(e) => { e.preventDefault(); if (x.id !== p.pin.id && (!dirty || confirm("Leave without saving? Your changes to this pin are lost."))) p.onSwitch(x.id); }} aria-current={x.id === p.pin.id ? "page" : undefined}>
             <img src={x.src} alt={`Pin ${i + 1}`} />
@@ -385,9 +387,19 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
           </Link>
           {x.status === "Draft" ? <button type="submit" form="delpin" name="pin_id" value={x.id} className="rail-del" aria-label={`Delete pin ${i + 1}`} title="Delete this pin"
             onClick={(e) => del(e, x.id === p.pin.id)}><Icon name="trash" size={14} /></button> : null}
-          </div>
-        ))}
-        <Submit className="btn sm new" formAction={addVariation} pending="Writing…" formNoValidate onClick={(e) => leave(e)}>+ New pin</Submit>
+          </div>); };
+          const group = (word: string) => p.pins.filter((x) => x.status.startsWith(word));
+          return <>
+            {group("Draft").reverse().map(item)}
+            <Submit className="btn sm new" formAction={addVariation} pending="Writing…" formNoValidate onClick={(e) => leave(e)}>+ New pin</Submit>
+            {["Scheduled", "Published"].map((w) => group(w).length ? (
+              <details key={w} open={group(w).some((x) => x.id === p.pin.id)}>
+                <summary>{w} ({group(w).length})</summary>
+                <div>{group(w).map(item)}</div>
+              </details>
+            ) : null)}
+          </>;
+        })()}
       </nav>}
 
       <main className="studio-canvas">

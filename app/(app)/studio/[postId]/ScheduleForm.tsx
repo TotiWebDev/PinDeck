@@ -29,8 +29,10 @@ export function ScheduleForm({ action, postId, postUrl, pins, boards, tz, slot, 
           <fieldset className="card pad">
             <legend className="sr">Pins to schedule</legend>
             <div className="card-head" style={{ marginBottom: 16 }}><h2>Which pins?</h2><span className="chip">{picked.size} of {pins.length} ticked</span></div>
-            <div className="pinrow">
-              {pins.map((p, i) => (
+            {/* Pins not scheduled yet first (newest on top); scheduled and published ones folded away */}
+            {(() => {
+              const kind = (p: P) => !p.when.length ? "new" : p.when.some((w) => w.startsWith("Scheduled")) ? "Scheduled" : "Published";
+              const card = (p: P) => { const i = pins.indexOf(p); return (
                 <div key={p.id} className="stack" style={{ gap: 6 }}>
                 <label className="check" style={{ flexDirection: "column", gap: 8, opacity: p.live ? 0.55 : 1 }}>
                   <img className="pinimg" src={p.src} alt="" style={{ outline: picked.has(p.id) ? "3px solid var(--accent)" : "none", outlineOffset: 2 }} />
@@ -42,9 +44,18 @@ export function ScheduleForm({ action, postId, postUrl, pins, boards, tz, slot, 
                 <span className="small muted">{p.when.length ? p.when.map((w) => <span key={w}>{w}<br /></span>) : "Not scheduled yet"}</span>
                 {/* Only this pin, at a time the person picks: their time overrides gaps, caps and board repeats */}
                 <button type="button" className="btn sm" onClick={() => { setPicked(new Set([p.id])); setMode("at"); document.getElementById("when")?.scrollIntoView({ behavior: "smooth" }); }}>Pick a time for this pin</button>
-                </div>
-              ))}
-            </div>
+                </div>); };
+              const of = (k: string) => pins.filter((p) => kind(p) === k);
+              return <>
+                <div className="pinrow">{of("new").reverse().map(card)}</div>
+                {["Scheduled", "Published"].map((k) => of(k).length ? (
+                  <details key={k} className="group" style={{ marginTop: 16 }}>
+                    <summary>{k} ({of(k).length})</summary>
+                    <div className="pinrow" style={{ marginTop: 8 }}>{of(k).map(card)}</div>
+                  </details>
+                ) : null)}
+              </>;
+            })()}
           </fieldset>
           <fieldset className="card pad">
             <legend className="sr">Boards</legend>
