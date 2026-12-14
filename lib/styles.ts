@@ -54,4 +54,39 @@ export const BUILT_IN: { name: string; boxes: Box[] }[] = [
       { kind: "url", upper: true, x: 60, y: 1438, w: 880, h: 44, size: 30, min: 22, color: TEAL, weight: 700, align: "center", spacing: 0.08 },
     ],
   },
+  {
+    name: "Three photos, sticker",
+    boxes: [
+      { kind: "panel", x: 0, y: 0, w: 1000, h: 1500, fill: "#1c1c1c" },
+      { kind: "image", n: 0, x: 0, y: 0, w: 1000, h: 745 },
+      { kind: "image", n: 1, x: 0, y: 755, w: 495, h: 745 },
+      { kind: "image", n: 2, x: 505, y: 755, w: 495, h: 745 },
+      { kind: "panel", x: 200, y: 560, w: 600, h: 340, radius: 50, fill: "#faf6f0" },
+      { kind: "subline", x: 230, y: 585, w: 540, h: 90, size: 60, min: 32, color: "#2b2b2b", weight: 700, align: "center" },
+      { kind: "headline", font: "marker", upper: true, x: 220, y: 680, w: 560, h: 200, size: 120, min: 56, color: "#c2527f", align: "center" },
+      { kind: "url", x: 270, y: 1440, w: 500, h: 40, size: 26, min: 20, color: "#ffffff", weight: 700, align: "left" },
+    ],
+  },
+  {
+    name: "Photo, script banner",
+    boxes: [
+      { kind: "image", n: 0, x: 0, y: 0, w: 1000, h: 1500 },
+      { kind: "panel", x: 65, y: 100, w: 870, h: 390, fill: "rgba(255,255,255,0.9)" },
+      { kind: "subline", upper: true, x: 110, y: 130, w: 780, h: 70, size: 50, min: 30, color: "#12403f", weight: 700, align: "left", spacing: 0.04 },
+      { kind: "headline", font: "serif", x: 110, y: 210, w: 780, h: 250, size: 170, min: 72, color: "#4aa3b5", weight: 700, align: "center" },
+      { kind: "panel", x: 0, y: 1420, w: 1000, h: 80, fill: "rgba(255,255,255,0.85)" },
+      { kind: "url", upper: true, x: 60, y: 1438, w: 880, h: 44, size: 32, min: 22, color: "#12403f", weight: 700, align: "center", spacing: 0.06 },
+    ],
+  },
+  {
+    name: "Four photos, script label",
+    boxes: [
+      { kind: "panel", x: 0, y: 0, w: 1000, h: 1500, fill: "#ffffff" },
+      ...grid(12),
+      { kind: "panel", x: 140, y: 600, w: 720, h: 380, radius: 70, fill: "#ffffff", shadow: "10px 10px 0 #12403f" },
+      { kind: "subline", upper: true, x: 165, y: 630, w: 670, h: 140, size: 56, min: 34, color: "#12403f", weight: 700, align: "center" },
+      { kind: "headline", font: "serif", x: 170, y: 780, w: 660, h: 180, size: 120, min: 56, color: "#a8707d", weight: 700, align: "center" },
+      { kind: "url", upper: true, x: 60, y: 1420, w: 880, h: 50, size: 30, min: 22, color: "#ffffff", weight: 700, align: "center", spacing: 0.08 },
+    ],
+  },
 ];
