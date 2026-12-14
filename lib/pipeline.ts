@@ -91,7 +91,7 @@ export async function schedulePins(pinIds: string[], mode: "auto" | "at" | "now"
   // Pins that already have a live schedule are skipped, so scheduling twice never doubles up
   const taken = new Set(must(await db.from("schedules").select("pin_id").in("pin_id", pinIds).neq("status", "failed")).map((r) => r.pin_id));
   const pins = (must(await db.from("pins").select("id, post_id").in("id", pinIds)) as { id: string; post_id: string }[]).filter((p) => !taken.has(p.id));
-  if (!pins.length) return { placed: 0, unplaced: 0 };
+  if (!pins.length) return { placed: 0, unplaced: 0, boardsFull: false, boards: 0 };
   const post = must(await db.from("posts").select("*").eq("id", pins[0].post_id).single()) as Post;
   const boards = rankBoards(post, await activeBoards(), chosenBoards);
   const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
@@ -111,7 +111,9 @@ export async function schedulePins(pinIds: string[], mode: "auto" | "at" | "now"
   if (placements.length) {
     must(await db.from("schedules").insert(placements.map((p) => ({ pin_id: p.pinId, board_id: p.boardId, publish_at: p.at.toISOString() }))));
   }
-  return { placed: placements.length, unplaced: pins.length - placements.length };
+  // Why pins were left out: every board already has this article, or no free slot within 90 days
+  const used = new Set([...existing.filter((e) => e.postId === post.id).map((e) => e.boardId), ...placements.map((p) => p.boardId)]);
+  return { placed: placements.length, unplaced: pins.length - placements.length, boardsFull: boards.every((b) => used.has(b.id)), boards: boards.length };
 }
 
 /** Publishes due pins. Claims each row first so two overlapping runs never post the same pin twice. */

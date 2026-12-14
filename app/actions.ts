@@ -158,7 +158,10 @@ export async function schedule(form: FormData) {
     if (form.get("confirm_rights") !== "on" || form.get("confirm_link") !== "on") throw new Error("Confirm both checks before adding pins to the schedule.");
     const r = await schedulePins(pinIds, mode, at, form.getAll("board_ids").map(String));
     if (mode === "now") await publishDue();
-    return `${r.placed} pins scheduled.${r.unplaced ? ` ${r.unplaced} could not be placed (no unused board or no free slot in 90 days).` : ""}`;
+    const why = !r.boards ? "there is no active board: sync or add boards on the Boards page"
+      : r.boardsFull ? `this article already has a pin on ${r.boards === 1 ? "the only board" : `all ${r.boards} boards`} you can use, and each board gets one pin per article. Add a board on the Boards page, or tick another one`
+      : "no free slot in the next 90 days under your daily limits";
+    return `${r.placed} pins scheduled.${r.unplaced ? ` ${r.unplaced} could not be placed: ${why}.` : ""}`;
   });
 }
 
