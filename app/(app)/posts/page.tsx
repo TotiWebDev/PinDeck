@@ -6,7 +6,7 @@ import { db, getSettings, must } from "@/lib/db.ts";
 import { fmt } from "@/lib/time.ts";
 import { createPinsForPost, syncWordPress } from "@/app/actions.ts";
 
-type Sp = { q?: string; filter?: string; error?: string; ok?: string };
+type Sp = { q?: string; filter?: string; cat?: string; error?: string; ok?: string };
 type P = { id: string; wp_id: number | null; title: string; url: string; image_url: string | null; categories: string[]; published_at: string | null; pins: { id: string; schedules: { status: string }[] }[] };
 
 export default async function Posts({ searchParams }: { searchParams: Promise<Sp> }) {
@@ -22,8 +22,11 @@ export default async function Posts({ searchParams }: { searchParams: Promise<Sp
     ["review", "To review", (p) => drafts(p) > 0],
     ["unpinned", "No pins yet", (p) => !p.pins.length],
   ];
-  const posts = all.filter((filters.find(([k]) => k === sp.filter) ?? filters[0])[2]);
-  const qs = (k?: string) => `/posts?${new URLSearchParams({ ...(k ? { filter: k } : {}), ...(sp.q ? { q: sp.q } : {}) })}`;
+  const main = (p: P) => (p.wp_id ? p.categories[0] : undefined); // blog posts store their main category first
+  const cats = [...new Set(all.map(main).filter((c): c is string => !!c))].sort();
+  const inCat = all.filter((p) => !sp.cat || main(p) === sp.cat);
+  const posts = inCat.filter((filters.find(([k]) => k === sp.filter) ?? filters[0])[2]);
+  const qs = (k: string | undefined, cat = sp.cat) => `/posts?${new URLSearchParams({ ...(k ? { filter: k } : {}), ...(cat ? { cat } : {}), ...(sp.q ? { q: sp.q } : {}) })}`;
 
   return (
     <>
@@ -40,32 +43,42 @@ export default async function Posts({ searchParams }: { searchParams: Promise<Sp
       <Flash sp={sp} />
       <div className="row">
         <nav className="tabs" aria-label="Filter">
-          {filters.map(([k, label, f]) => <Link key={label} href={qs(k)} aria-current={sp.filter === k ? "page" : undefined}>{label}<span className="n">{all.filter(f).length}</span></Link>)}
+          {filters.map(([k, label, f]) => <Link key={label} href={qs(k)} aria-current={sp.filter === k ? "page" : undefined}>{label}<span className="n">{inCat.filter(f).length}</span></Link>)}
         </nav>
         {sp.q ? <span className="chip">Matching “{sp.q}” <Link href={qs(sp.filter)} aria-label="Clear search">×</Link></span> : null}
       </div>
 
+      {cats.length ? (
+        <nav className="catbar" aria-label="Blog category">
+          <Link className="chip line" href={qs(sp.filter, "")} aria-current={!sp.cat ? "page" : undefined}>All categories</Link>
+          {cats.map((c) => <Link key={c} className="chip line" href={qs(sp.filter, c)} aria-current={sp.cat === c ? "page" : undefined}>{c}<span className="n">{all.filter((p) => main(p) === c).length}</span></Link>)}
+        </nav>
+      ) : null}
+
       {posts.length ? (
-        <div className="masonry">
+        <div className="card list postlist">
           {posts.map((p) => {
             const d = drafts(p), sch = count(p, "scheduled"), pub = count(p, "published");
             const href = `/studio/${p.id}`;
             return (
-              <article key={p.id} className="pcard">
-                <Link href={href} className="pic" tabIndex={-1} aria-hidden="true">
-                  {p.image_url ? <img src={p.image_url} alt="" loading="lazy" /> : <span className="none"><Icon name="image" size={28} /></span>}
-                  <span className="over">
-                    {d ? <span className="chip">{d} to review</span> : null}
-                    {sch ? <span className="chip">{sch} scheduled</span> : null}
-                    {pub ? <span className="chip">{pub} published</span> : null}
-                  </span>
+              <article key={p.id} className="listrow">
+                <Link href={href} className="thumb" tabIndex={-1} aria-hidden="true">
+                  {p.image_url ? <img src={p.image_url} alt="" loading="lazy" /> : <Icon name="image" size={20} />}
                 </Link>
-                <h3><Link href={href}>{p.title}</Link></h3>
-                <div className="meta small muted">
-                  <span>{p.wp_id ? "Blog post" : "From a link"}{p.published_at ? ` · ${fmt(p.published_at, s.tz, { day: "numeric", month: "short", year: "numeric" })}` : ""}</span>
-                  <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Open ${p.title}`} style={{ color: "inherit", display: "inline-flex" }}><Icon name="external" size={14} /></a>
+                <div className="grow">
+                  <h3><Link href={href}>{p.title}</Link></h3>
+                  <div className="small muted row" style={{ gap: 6 }}>
+                    {main(p) ? <span>{main(p)}</span> : <span>{p.wp_id ? "Blog post" : "From a link"}</span>}
+                    {p.published_at ? <span>· {fmt(p.published_at, s.tz, { day: "numeric", month: "short", year: "numeric" })}</span> : null}
+                    <a href={p.url} target="_blank" rel="noreferrer" aria-label={`Open ${p.title}`} style={{ color: "inherit", display: "inline-flex" }}><Icon name="external" size={14} /></a>
+                  </div>
                 </div>
-                <div style={{ padding: "0 4px" }}>
+                <div className="row status">
+                  {d ? <span className="chip accent">{d} to review</span> : null}
+                  {sch ? <span className="chip">{sch} scheduled</span> : null}
+                  {pub ? <span className="chip ok">{pub} published</span> : null}
+                </div>
+                <div className="act">
                   {p.pins.length
                     ? <Link className={`btn sm ${d ? "primary" : ""}`} href={href}>{d ? "Review pins" : "Open pins"}</Link>
                     : <form action={createPinsForPost}><input type="hidden" name="post_id" value={p.id} /><Submit pending="Writing pins…" className="btn sm">Make {s.pins_per_post} pins</Submit></form>}
@@ -78,7 +91,7 @@ export default async function Posts({ searchParams }: { searchParams: Promise<Sp
         <div className="card empty">
           <Icon name="posts" size={28} />
           <strong>{all.length ? "Nothing here" : "No articles yet"}</strong>
-          <span>{all.length ? "Try another filter." : "Sync your blog, or add articles from their links."}</span>
+          <span>{all.length ? "Try another filter or category." : "Sync your blog, or add articles from their links."}</span>
           <Link className="btn primary" href="/create">Create pins</Link>
         </div>
       )}

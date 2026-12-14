@@ -16,7 +16,9 @@ async function wp(base: string, path: string) {
  */
 export async function syncPosts(): Promise<Post[]> {
   const base = process.env.WP_URL!.replace(/\/$/, "");
-  const cats = new Map(((await wp(base, "categories?per_page=100&_fields=id,name")).json as { id: number; name: string }[]).map((c) => [c.id, stripHtml(c.name)]));
+  const list = (await wp(base, "categories?per_page=100&_fields=id,name,parent")).json as { id: number; name: string; parent: number }[];
+  const byId = new Map(list.map((c) => [c.id, c]));
+  const top = (id: number) => { let c = byId.get(id); while (c?.parent && byId.has(c.parent)) c = byId.get(c.parent); return c; };
   const items: WpPost[] = [];
   for (let page = 1, pages = 1; page <= Math.min(pages, 20); page++) {
     const r = await wp(base, `posts?per_page=100&page=${page}&status=publish&orderby=date&order=desc&_fields=id,link,date_gmt,title,categories`);
@@ -25,7 +27,8 @@ export async function syncPosts(): Promise<Post[]> {
   // Only these columns: a later sync keeps the text and photos already read from the article
   const rows = items.map((p) => ({
     wp_id: p.id, url: p.link, title: stripHtml(p.title.rendered), published_at: p.date_gmt + "Z",
-    categories: p.categories.map((id) => cats.get(id)).filter((x): x is string => !!x),
+    // The main (top-level) category comes first: the Posts page filters on categories[0]
+    categories: [...new Set([top(p.categories[0])?.name, ...p.categories.map((id) => byId.get(id)?.name)].filter((x): x is string => !!x).map(stripHtml))],
   }));
   if (!rows.length) return [];
   // A post first added from its URL becomes this WordPress post, instead of a duplicate
