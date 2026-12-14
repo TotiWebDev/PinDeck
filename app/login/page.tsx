@@ -21,7 +21,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
               <h1>Welcome back</h1>
               <p className="small" style={{ color: "var(--soft)", marginTop: 8 }}>Pins for one blog, scheduled by its owner.</p>
             </div>
-            {sp.error ? <p role="alert" className="alert">{sp.error === "setup" ? "Login isn’t set up: add APP_USERNAME and APP_PASSWORD in Vercel, then redeploy." : "Wrong username or password."}</p> : null}
+            {sp.error ? <p role="alert" className="alert">{sp.error === "setup" ? "Login isn’t set up: add APP_USERNAME and APP_PASSWORD in Vercel, then redeploy. Once you’re in, manage logins in Settings → Account." : "Wrong username or password."}</p> : null}
             <label>Username or email<input type="text" name="username" required autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} /></label>
             <label>Password<input type="password" name="password" required autoComplete="current-password" /></label>
             <Submit>Log in</Submit>

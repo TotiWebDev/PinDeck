@@ -2,7 +2,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { checkLogin, COOKIE, isValidSession, sessionToken } from "@/lib/auth.ts";
+import { accounts, checkLogin, COOKIE, currentLogin, forgetLogins, hashPassword, normUser, passwordOk, sessionToken, type Login } from "@/lib/auth.ts";
 import { db, getSettings, must, type Box } from "@/lib/db.ts";
 import { cleanBoxes } from "@/lib/boxes.ts";
 import { importPosts, importUrls, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
@@ -15,8 +15,14 @@ const int = (f: FormData, k: string, min: number, max: number) => Math.min(max, 
 const list = (f: FormData, k: string) => str(f, k).split(",").map((x) => x.trim()).filter(Boolean);
 
 /** Server actions are public endpoints, so each one checks the session itself (the proxy only guards pages). */
-async function guard() {
-  if (!(await isValidSession((await cookies()).get(COOKIE)?.value))) redirect("/login");
+async function guard(): Promise<Login> {
+  const me = await currentLogin((await cookies()).get(COOKIE)?.value);
+  if (!me) redirect("/login");
+  return me;
+}
+
+async function setSession(l: Login) {
+  (await cookies()).set(COOKIE, await sessionToken(l), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
 }
 
 /** Runs a mutation and comes back to `back` with ?ok= or ?error=, so failures show on the page instead of an error screen. */
@@ -29,11 +35,81 @@ async function run(back: string, fn: () => Promise<string | void>) {
 }
 
 export async function login(form: FormData) {
-  if (!process.env.APP_USERNAME || !process.env.APP_PASSWORD) redirect("/login?error=setup");
-  const ok = checkLogin(str(form, "username", 200), str(form, "password"));
-  if (!ok) { await new Promise((r) => setTimeout(r, 1000)); redirect("/login?error=1"); } // slows password guessing
-  (await cookies()).set(COOKIE, await sessionToken(), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  if (!(await accounts(true)).length) redirect("/login?error=setup");
+  const me = await checkLogin(str(form, "username", 200), str(form, "password", 200));
+  if (!me) { await new Promise((r) => setTimeout(r, 1000)); redirect("/login?error=1"); } // slows password guessing
+  await setSession(me);
   redirect("/");
+}
+
+/* ---------- Account (Settings): everyone with a login shares the same blog, boards and pins ---------- */
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Account changes need the signed-in person's password again, so an open laptop is not enough. */
+async function confirmMe(form: FormData): Promise<Login> {
+  const me = await guard();
+  if (!(await passwordOk(me, str(form, "current", 200)))) { await new Promise((r) => setTimeout(r, 1000)); throw new Error("Your current password is not right."); }
+  // The Vercel login becomes a saved one first, so adding or changing anything never locks its owner out
+  if (me.id !== "env") return me;
+  const saved = must(await db.from("logins").insert({ email: me.email, password_hash: await hashPassword(me.password_hash) }).select("*").single()) as Login;
+  forgetLogins();
+  await setSession(saved); // right away: from now on only saved logins work, even if the rest of this change fails
+  return saved;
+}
+
+function newPassword(form: FormData) {
+  const pw = str(form, "password", 200);
+  if (pw.length < 10) throw new Error("Use a password of at least 10 characters.");
+  if (form.has("repeat") && pw !== str(form, "repeat", 200)) throw new Error("The two new passwords don’t match.");
+  return pw;
+}
+
+async function freeEmail(form: FormData) {
+  const email = normUser(str(form, "email", 200));
+  if (!EMAIL.test(email)) throw new Error("That doesn’t look like an email address.");
+  if (must(await db.from("logins").select("id").eq("email", email)).length) throw new Error(`${email} already has a login.`);
+  return email;
+}
+
+export async function changeEmail(form: FormData) {
+  await run("/settings", async () => {
+    const email = await freeEmail(form), me = await confirmMe(form);
+    const saved = must(await db.from("logins").update({ email }).eq("id", me.id).select("*").single()) as Login;
+    forgetLogins();
+    await setSession(saved); // this browser stays signed in, other sessions of this login end
+    return `You now log in with ${email}.`;
+  });
+}
+
+export async function changePassword(form: FormData) {
+  await run("/settings", async () => {
+    const pw = newPassword(form), me = await confirmMe(form);
+    const saved = must(await db.from("logins").update({ password_hash: await hashPassword(pw) }).eq("id", me.id).select("*").single()) as Login;
+    forgetLogins();
+    await setSession(saved);
+    return "Password changed. Other browsers signed in with your login are logged out.";
+  });
+}
+
+export async function addLogin(form: FormData) {
+  await run("/settings", async () => {
+    const pw = newPassword(form), email = await freeEmail(form);
+    await confirmMe(form);
+    must(await db.from("logins").insert({ email, password_hash: await hashPassword(pw) }));
+    forgetLogins();
+    return `${email} can now log in. Send them the password yourself; they can change it in Settings.`;
+  });
+}
+
+export async function removeLogin(form: FormData) {
+  await run("/settings", async () => {
+    const me = await guard(), id = str(form, "login_id", 64);
+    if (id === me.id) throw new Error("You can’t remove your own login.");
+    must(await db.from("logins").delete().eq("id", id));
+    forgetLogins();
+    return "Login removed. That person is logged out.";
+  });
 }
 
 export async function logout() {

@@ -19,7 +19,7 @@ WordPress post ─▶ Gemini writes N pin variations ─▶ rendered on your tem
 
 ## Stack
 
-Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini REST API (free tier) · Pinterest API v5 · pins rendered with `next/og`. Single user, username/email and password login (`APP_USERNAME`, `APP_PASSWORD`).
+Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini REST API (free tier) · Pinterest API v5 · pins rendered with `next/og`. One shared account: logins (email and password) are managed in Settings → Account; `APP_USERNAME` / `APP_PASSWORD` log in only until the first login is saved there.
 
 ## Setup
 

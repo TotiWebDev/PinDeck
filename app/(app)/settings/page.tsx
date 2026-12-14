@@ -1,16 +1,64 @@
+import { cookies } from "next/headers";
 import { getSettings } from "@/lib/db.ts";
+import { accounts, COOKIE, currentLogin } from "@/lib/auth.ts";
 import { Submit } from "@/components/Submit.tsx";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
-import { disconnectPinterest, saveSettings, syncPinterestBoards } from "@/app/actions.ts";
+import { addLogin, changeEmail, changePassword, disconnectPinterest, removeLogin, saveSettings, syncPinterestBoards } from "@/app/actions.ts";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
-  const s = await getSettings();
+  const [s, me, people] = await Promise.all([getSettings(), currentLogin((await cookies()).get(COOKIE)?.value), accounts(true)]);
+  const current = <label className="field">Your current password<input type="password" name="current" required autoComplete="current-password" /></label>;
   return (
     <>
       <h1>Settings</h1>
       <Flash sp={sp} />
+      <section className="card pad stack" id="account" aria-labelledby="account-h">
+        <div className="stack" style={{ gap: 4 }}>
+          <h2 id="account-h" style={{ fontSize: 16 }}>Account</h2>
+          <span>Signed in as <strong>{me?.email}</strong>.</span>
+          {me?.id === "env" ? <span className="small muted">This login comes from Vercel (APP_USERNAME and APP_PASSWORD). Once you change it here or add someone, logins are kept in Boardcast Studio and the Vercel one stops working.</span> : null}
+        </div>
+        <div className="grid2" style={{ alignItems: "start" }}>
+          <form action={changeEmail} className="box stack" style={{ gap: 12 }}>
+            <h3>Change email</h3>
+            <label className="field">New email<input type="email" name="email" required autoComplete="email" /></label>
+            {current}
+            <div><Submit className="btn sm dark" pending="Saving…">Change email</Submit></div>
+          </form>
+          <form action={changePassword} className="box stack" style={{ gap: 12 }}>
+            <h3>Change password</h3>
+            {current}
+            <label className="field">New password <span className="hint">at least 10 characters</span><input type="password" name="password" required minLength={10} autoComplete="new-password" /></label>
+            <label className="field">New password again<input type="password" name="repeat" required minLength={10} autoComplete="new-password" /></label>
+            <div><Submit className="btn sm dark" pending="Saving…">Change password</Submit></div>
+          </form>
+        </div>
+
+        <h3 style={{ marginTop: 8 }}>People with access</h3>
+        <span className="small muted">Everyone here logs in to the same account and sees the same blog, boards, pins and schedule.</span>
+        <div className="list">
+          {people.map((l) => (
+            <div key={l.id} className="listrow">
+              <span className="grow"><strong>{l.email}</strong>{l.id === me?.id ? <span className="chip accent" style={{ marginLeft: 8 }}>You</span> : null}</span>
+              {l.id !== me?.id ? (
+                <form action={removeLogin}><input type="hidden" name="login_id" value={l.id} /><Submit className="btn sm danger" pending="Removing…" aria-label={`Remove ${l.email}`}>Remove</Submit></form>
+              ) : null}
+            </div>
+          ))}
+        </div>
+        <form action={addLogin} className="box stack" style={{ gap: 12 }}>
+          <h3>Add someone</h3>
+          <div className="grid2">
+            <label className="field">Their email<input type="email" name="email" required autoComplete="off" /></label>
+            <label className="field">A password for them <span className="hint">at least 10 characters</span><input type="password" name="password" required minLength={10} autoComplete="new-password" /></label>
+          </div>
+          {current}
+          <span className="small muted">Boardcast Studio doesn’t send emails: give them the password yourself. They can change it here once they log in.</span>
+          <div><Submit className="btn sm primary" pending="Adding…">Add login</Submit></div>
+        </form>
+      </section>
       <section className="card pad stack" aria-label="Pinterest">
         <h2 style={{ fontSize: 16 }}>Pinterest</h2>
         {s.pinterest_username
