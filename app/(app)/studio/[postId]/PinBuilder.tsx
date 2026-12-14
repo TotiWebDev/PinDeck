@@ -76,7 +76,23 @@ function useAverages(srcs: string[]) {
  * A pin follows its template; small edits (words, photos, colours, nudges) keep that layout, "Unlock layout" allows adding and removing elements.
  * Everything is one form, saved only with Save.
  */
-export function PinBuilder(p: Props) {
+type Each = Pick<Props, "editable" | "styleId" | "boxes" | "photos" | "headline" | "subline" | "pin"> & { stamp: string };
+
+/** Holds every pin of the article, so switching pins happens here without asking the server for the page again. */
+export function PinBuilder({ each, start, used, ...shared }: Omit<Props, keyof Each | "used"> & { each: Each[]; start: string; used: [string, string][] }) {
+  const [id, setId] = useState(start);
+  const [brand, setBrand] = useState(shared.brand); // outlives the editor, so a colour saved on one pin is there on the next
+  const cur = each.find((x) => x.pin.id === id) ?? each[0];
+  const switchTo = (next: string) => {
+    setId(next);
+    window.history.replaceState(null, "", shared.pins.find((x) => x.id === next)?.href); // keeps ?pin= right for reloads, no server request
+  };
+  // A photo counts as used when it is on any pin but this one
+  const mine = used.filter(([, pin]) => pin !== cur.pin.id).map(([u]) => u);
+  return <Editor key={cur.pin.id + cur.stamp} {...shared} {...cur} used={mine} onSwitch={switchTo} brand={brand} onBrand={setBrand} />;
+}
+
+function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string[]) => void }) {
   const [boxes, setBoxes] = useState<Box[]>(p.boxes);
   const [styleId, setStyleId] = useState(p.styleId);
   const [sel, setSel] = useState<number | null>(null);
@@ -92,7 +108,6 @@ export function PinBuilder(p: Props) {
   const [free, setFree] = useState(false);
   const [safe, setSafe] = useState(false);
   const [typing, setTyping] = useState<number | null>(null);
-  const [brand, setBrand] = useState(p.brand);
   const [sheet, setSheet] = useState(false); // phone only: the panel starts folded so the pin shows
   const [, rerender] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
@@ -105,7 +120,7 @@ export function PinBuilder(p: Props) {
   const photo = (b: Box) => b.src === "upload" ? upload : b.src || (p.photos.length ? p.photos[(b.n ?? 0) % p.photos.length] : undefined);
   const used = new Set(p.used);
   const b = sel !== null ? boxes[sel] : undefined;
-  const swatches = brand.length ? brand : SWATCHES;
+  const swatches = p.brand.length ? p.brand : SWATCHES;
 
   useEffect(() => {
     const el = stage.current;
@@ -214,7 +229,7 @@ export function PinBuilder(p: Props) {
   const setColour = (c: string) => b?.kind === "panel" ? change({ fill: withAlpha(c, alpha(b.fill)) }) : change({ color: c });
   const saveBrand = async () => {
     const c = hex(b?.kind === "panel" ? b.fill : b?.color);
-    try { setBrand(await addBrandColor(c)); } catch { alert("Could not save the colour. Is migration 0006 applied?"); }
+    try { p.onBrand(await addBrandColor(c)); } catch { alert("Could not save the colour. Is migration 0006 applied?"); }
   };
   const leave = (e: React.MouseEvent) => { if (dirty && !confirm("Leave without saving? Your changes to this pin are lost.")) e.preventDefault(); };
 
@@ -285,7 +300,7 @@ export function PinBuilder(p: Props) {
 
       <nav className="studio-rail" aria-label="Pins of this article">
         {p.pins.map((x, i) => (
-          <Link key={x.id} href={x.href} onClick={x.id === p.pin.id ? undefined : leave} aria-current={x.id === p.pin.id ? "page" : undefined}>
+          <Link key={x.id} href={x.href} onClick={(e) => { e.preventDefault(); if (x.id !== p.pin.id && (!dirty || confirm("Leave without saving? Your changes to this pin are lost."))) p.onSwitch(x.id); }} aria-current={x.id === p.pin.id ? "page" : undefined}>
             <img src={x.src} alt={`Pin ${i + 1}`} />
             <span><strong>Pin {i + 1}</strong><br />{x.status}</span>
           </Link>

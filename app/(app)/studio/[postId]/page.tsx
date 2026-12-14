@@ -98,29 +98,34 @@ export default async function Studio({ params, searchParams }: { params: Promise
     );
   }
 
-  const tpl = templates.find((t) => t.id === pin.template_id);
   // Photos from the other articles (newest first) and every photo already on a pin, for the photo picker
   const [others, used] = await Promise.all([
     db.from("posts").select("id, title, images, image_url").neq("id", post.id).order("published_at", { ascending: false }).limit(200)
       .then((r) => (must(r) as Pick<Post, "id" | "title" | "images" | "image_url">[]).map((p) => ({ id: p.id, title: p.title, photos: [...new Set([p.image_url, ...(p.images ?? [])].filter((x): x is string => !!x))] })).filter((p) => p.photos.length)),
-    db.from("pins").select("id, image_url, boxes").neq("id", pin.id)
-      .then((r) => [...new Set((must(r) as Pick<Pin, "image_url" | "boxes">[]).flatMap((p) => [p.image_url, ...(p.boxes ?? []).map((b) => b.src)]).filter((x): x is string => !!x))]),
+    db.from("pins").select("id, image_url, boxes")
+      .then((r) => (must(r) as Pick<Pin, "id" | "image_url" | "boxes">[]).flatMap((p) => [p.image_url, ...(p.boxes ?? []).map((b) => b.src)].filter((x): x is string => !!x).map((u): [string, string] => [u, p.id]))),
   ]);
   const status = (p: Pin) => scheds.filter((x) => x.pin_id === p.id && x.status !== "failed").map((x) => `${x.status === "published" ? "Published" : "Scheduled"} ${fmt(x.publish_at, s.tz)}`)[0] ?? "Draft";
+
+  const layout = (p: Pin) => {
+    const tpl = templates.find((t) => t.id === p.template_id);
+    return p.boxes?.length ? p.boxes : tpl?.boxes?.length ? tpl.boxes : FALLBACK;
+  };
 
   return (
     <>
       <Flash sp={sp} />
       <PinBuilder
-        key={pin.id + pin.updated_at} editable={!live.has(pin.id)} host={host}
+        key={`${post.id}-${pin.id}`} host={host} start={pin.id}
         post={{ id: post.id, title: post.title, url: post.url }}
-        pin={{ id: pin.id, title: pin.title, description: pin.description, alt_text: pin.alt_text }}
+        each={pins.map((p) => ({
+          pin: { id: p.id, title: p.title, description: p.description, alt_text: p.alt_text }, stamp: p.updated_at,
+          editable: !live.has(p.id), styleId: p.template_id ?? "", boxes: layout(p), photos: photoList(p, post), headline: p.headline, subline: p.subline,
+        }))}
         pins={pins.map((p) => ({ id: p.id, src: pinImagePath(p), status: status(p), href: `${base}?pin=${p.id}` }))}
         scheduleHref={`${base}?step=schedule`} drafts={pins.filter((p) => !live.has(p.id)).length}
         styles={templates.map((t) => ({ id: t.id, name: t.name, boxes: t.boxes, background_url: t.background_url }))}
-        styleId={pin.template_id ?? ""} boxes={pin.boxes?.length ? pin.boxes : tpl?.boxes?.length ? tpl.boxes : FALLBACK}
-        photos={photoList(pin, post)} others={others} used={used} brand={s.brand_colors ?? []}
-        headline={pin.headline} subline={pin.subline}
+        others={others} used={used} brand={s.brand_colors ?? []}
       />
     </>
   );
