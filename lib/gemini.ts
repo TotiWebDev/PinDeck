@@ -65,3 +65,25 @@ ${post.content_text.slice(0, 12000)}`;
     board_ids: out.board_ids.filter((id) => valid.has(id)),
   };
 }
+
+/** Alt text written from the photo itself (Gemini looks at the image); the article title helps name the place. */
+export async function describePhoto(image: { data: Buffer; type: string }, title: string): Promise<string> {
+  const prompt = `Write alt text for this photo, used on a Pinterest pin for the travel article "${title}".
+Describe what is actually visible: place, subject, light, mood. Name the place only if the photo or title makes it clear.
+One or two plain sentences, at most 200 characters. No "image of" or "photo of", no hashtags, no emoji.`;
+  const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ inline_data: { mime_type: image.type, data: image.data.toString("base64") } }, { text: prompt }] }],
+      generationConfig: { temperature: 0.4 },
+    }),
+  });
+  const json = await res.json();
+  if (res.status === 429) throw new Error("Gemini free-tier limit reached; try again later (daily quota resets at midnight Pacific).");
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${json.error?.message ?? "request failed"}`);
+  const text = (json.candidates?.[0]?.content?.parts?.[0]?.text ?? "").trim().replace(/^["']|["']$/g, "");
+  if (!text) throw new Error("Gemini returned no description for this photo.");
+  return text.slice(0, 500);
+}

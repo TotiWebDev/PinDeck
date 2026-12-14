@@ -9,6 +9,8 @@ import { importPosts, importUrls, makePins, publishDue, regeneratePin, scheduleP
 import { boardsSynced, createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 import { BUILT_IN } from "@/lib/styles.ts";
+import { describePhoto } from "@/lib/gemini.ts";
+import sharp from "sharp";
 
 const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
 const int = (f: FormData, k: string, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(f.get(k)) || min)));
@@ -248,6 +250,38 @@ export async function regenerateAll(form: FormData) {
     for (const id of ids) await regeneratePin(id);
     return `New copy written for ${ids.length} ${ids.length === 1 ? "pin" : "pins"}.`;
   });
+}
+
+const failed = (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }); // production hides thrown action errors, so return them
+
+/** Studio "Save as template": the pin's layout becomes a new active template. Chosen photos are dropped (each article fills the slots). */
+export async function saveAsTemplate(name: string, layout: string, from: string): Promise<{ style?: { id: string; name: string; boxes: Box[]; background_url: string | null }; error?: string }> {
+  await guard();
+  try {
+    const boxes = cleanBoxes(JSON.parse(layout));
+    if (!boxes.length) throw new Error("This pin has nothing to save.");
+    const base = from ? (await db.from("templates").select("background_url, font_url").eq("id", from).maybeSingle()).data : null;
+    const style = must(await db.from("templates").insert({
+      name: name.trim().slice(0, 80) || "Untitled", boxes, active: true, background_url: base?.background_url ?? null, font_url: base?.font_url ?? null,
+    }).select("id, name, boxes, background_url").single());
+    revalidatePath("/templates");
+    return { style };
+  } catch (e) { return failed(e); }
+}
+
+/** Studio "Write from photo": Gemini describes the photo. Only photos of known articles, since the server fetches them. */
+export async function altFromPhoto(postId: string, photo: string): Promise<{ text?: string; error?: string }> {
+  await guard();
+  try {
+    const known = must(await db.from("posts").select("images, image_url")).some((p) => p.image_url === photo || (p.images ?? []).includes(photo));
+    if (!known) throw new Error("Save the pin first, then write the alt text from its photo.");
+    const post = must(await db.from("posts").select("title").eq("id", postId).single());
+    const r = await fetch(photo);
+    if (!r.ok) throw new Error(`Could not load the photo (${r.status}).`);
+    // Smaller JPEG: any format Gemini reads, and fewer tokens
+    const data = await sharp(Buffer.from(await r.arrayBuffer())).rotate().resize(1024, 1024, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+    return { text: await describePhoto({ data, type: "image/jpeg" }, post.title) };
+  } catch (e) { return failed(e); }
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;

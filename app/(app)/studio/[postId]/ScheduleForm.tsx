@@ -88,7 +88,7 @@ export function ScheduleForm({ action, postId, postUrl, pins, boards, tz, slot, 
           <dl className="grid2" style={{ margin: 0 }}>
             <div className="box"><dt className="label">Boards</dt><dd style={{ margin: "6px 0 0", fontWeight: 600 }}>{boardNames.length ? boardNames.join(", ") : "Chosen for you, one per pin"}</dd></div>
             <div className="box"><dt className="label">When</dt><dd style={{ margin: "6px 0 0", fontWeight: 600 }}>{mode === "now" ? "First pin now, the rest spread after" : mode === "at" ? `From ${when.date} at ${when.time}` : "Spread over your open times"}</dd></div>
-            <div className="box"><dt className="label">Each pin links to</dt><dd style={{ margin: "6px 0 0", fontWeight: 600, overflowWrap: "anywhere" }}><a href={postUrl} target="_blank" rel="noreferrer">{postUrl.replace(/^https?:\/\//, "")}</a></dd></div>
+            <div className="box"><dt className="label">Each pin links to</dt><dd style={{ margin: "6px 0 0", fontWeight: 600, overflowWrap: "anywhere" }}><a href={postUrl} target="_blank" rel="noreferrer">{postUrl.replace(/^https?:\/\//, "")}</a><br /><span className="small muted" style={{ fontWeight: 400 }}>with Pinterest tracking tags (utm_source=pinterest) for Analytics</span></dd></div>
           </dl>
         </section>
         <div className="stack sticky">

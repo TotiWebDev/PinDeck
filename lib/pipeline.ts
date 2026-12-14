@@ -2,7 +2,7 @@ import { db, getSettings, must, type Board, type Pin, type Post, type Schedule, 
 import { plan } from "./distribute.ts";
 import { writeCopy } from "./gemini.ts";
 import { createPin } from "./pinterest.ts";
-import { pinImageUrl } from "./pinimage.ts";
+import { pinImageUrl, pinLink } from "./pinimage.ts";
 import { nextAttempt } from "./retry.ts";
 import { syncPosts } from "./wordpress.ts";
 import { fetchPage } from "./extract.ts";
@@ -127,11 +127,11 @@ export async function publishDue(limit = 10) {
     const claimed = must(await db.from("schedules").update({ status: "publishing" }).eq("id", s.id).eq("status", "scheduled").select("id"));
     if (!claimed.length) continue;
     try {
-      const pin = must(await db.from("pins").select("*, posts(url)").eq("id", s.pin_id).single());
+      const pin = must(await db.from("pins").select("*, posts(url), templates(name)").eq("id", s.pin_id).single());
       const board = must(await db.from("boards").select("pinterest_id").eq("id", s.board_id).single());
       const res = await createPin({
         boardId: board.pinterest_id, title: pin.title, description: pin.description,
-        link: pin.posts.url, altText: pin.alt_text, imageUrl: pinImageUrl(pin),
+        link: pinLink(pin.posts.url, pin.templates?.name), altText: pin.alt_text, imageUrl: pinImageUrl(pin),
       });
       must(await db.from("schedules").update({ status: "published", pinterest_pin_id: res.id, published_at: new Date().toISOString(), error: null }).eq("id", s.id));
       ok++;

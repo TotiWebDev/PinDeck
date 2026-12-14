@@ -11,7 +11,7 @@ import { Submit } from "@/components/Submit.tsx";
 import { fitText } from "@/lib/fit.ts";
 import { snapMove, snapResize } from "@/lib/snap.ts";
 import { over, parse, ratio, type RGBA } from "@/lib/contrast.ts";
-import { addBrandColor, addVariation, applyStyleToAll, deletePin, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
+import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, applyStyleToAll, deletePin, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
 
 type Style = { id: string; name: string; boxes: Box[]; background_url: string | null };
 type Other = { id: string; title: string; photos: string[] };
@@ -81,7 +81,8 @@ type Each = Pick<Props, "editable" | "styleId" | "boxes" | "photos" | "headline"
 /** Holds every pin of the article, so switching pins happens here without asking the server for the page again. */
 export function PinBuilder({ each, start, used, ...shared }: Omit<Props, keyof Each | "used"> & { each: Each[]; start: string; used: [string, string][] }) {
   const [id, setId] = useState(start);
-  const [brand, setBrand] = useState(shared.brand); // outlives the editor, so a colour saved on one pin is there on the next
+  const [brand, setBrand] = useState(shared.brand); // these outlive the editor, so what one pin saves is there on the next
+  const [styles, setStyles] = useState(shared.styles);
   const cur = each.find((x) => x.pin.id === id) ?? each[0];
   const switchTo = (next: string) => {
     setId(next);
@@ -89,10 +90,10 @@ export function PinBuilder({ each, start, used, ...shared }: Omit<Props, keyof E
   };
   // A photo counts as used when it is on any pin but this one
   const mine = used.filter(([, pin]) => pin !== cur.pin.id).map(([u]) => u);
-  return <Editor key={cur.pin.id + cur.stamp} {...shared} {...cur} used={mine} onSwitch={switchTo} brand={brand} onBrand={setBrand} />;
+  return <Editor key={cur.pin.id + cur.stamp} {...shared} {...cur} used={mine} onSwitch={switchTo} brand={brand} onBrand={setBrand} styles={styles} onStyles={setStyles} />;
 }
 
-function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string[]) => void }) {
+function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string[]) => void; onStyles: (s: Style[]) => void }) {
   const [boxes, setBoxes] = useState<Box[]>(p.boxes);
   const [styleId, setStyleId] = useState(p.styleId);
   const [sel, setSel] = useState<number | null>(null);
@@ -230,6 +231,31 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   const saveBrand = async () => {
     const c = hex(b?.kind === "panel" ? b.fill : b?.color);
     try { p.onBrand(await addBrandColor(c)); } catch { alert("Could not save the colour. Is migration 0006 applied?"); }
+  };
+  const [busy, setBusy] = useState<"" | "template" | "alt">("");
+  const saveTemplate = async () => {
+    const name = prompt("Name the new template", `${style?.name ?? "Plain"} (edited)`);
+    if (!name) return;
+    // A template fills photo slots from each article: chosen photos become slots in order
+    let slot = 0;
+    const layout = boxes.map((x) => x.kind !== "image" ? x : { ...x, src: undefined, pos: undefined, n: x.src ? slot++ : x.n ?? slot++ });
+    setBusy("template");
+    const r = await saveAsTemplate(name, JSON.stringify(layout), styleId);
+    setBusy("");
+    if (!r.style) return alert(r.error ?? "Could not save the template.");
+    p.onStyles([...p.styles, r.style]);
+    setStyleId(r.style.id); // this pin now follows it; Save keeps that
+    touch();
+  };
+  const altPhoto = (() => { const img = b?.kind === "image" ? b : boxes.find((x) => x.kind === "image"); return img ? photo(img) : undefined; })();
+  const writeAlt = async () => {
+    if (!altPhoto) return;
+    setBusy("alt");
+    const r = await altFromPhoto(p.post.id, altPhoto);
+    setBusy("");
+    if (!r.text) return alert(r.error ?? "Gemini could not describe the photo.");
+    setMeta((m) => ({ ...m, alt_text: r.text! }));
+    touch();
   };
   const leave = (e: React.MouseEvent) => { if (dirty && !confirm("Leave without saving? Your changes to this pin are lost.")) e.preventDefault(); };
 
@@ -394,6 +420,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
               <div className="row" style={{ gap: 6 }}>
                 <button type="button" className="btn sm" onClick={shuffle} disabled={p.styles.length < 2}>Shuffle look</button>
                 <button type="button" className="btn sm" onClick={reset} disabled={!edited}>Reset to template</button>
+                <button type="button" className="btn sm" onClick={saveTemplate} disabled={busy !== ""}>{busy === "template" ? "Saving…" : "Save as template"}</button>
                 <Submit className="btn sm" formAction={applyStyleToAll} pending="Applying…"
                   onClick={(e) => { if (!confirm(`Use “${style?.name ?? "Plain"}” on every unscheduled pin of this article? Their own layout edits are replaced.`)) e.preventDefault(); }}>Apply to all pins</Submit>
               </div>
@@ -529,8 +556,14 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
               <textarea name="description" rows={5} maxLength={500} value={meta.description} onChange={(e) => { setMeta({ ...meta, description: e.target.value }); touch(); }} />
             </label>
             <label className="lbl"><span className="lbl-head"><span>Alt text <span className="muted">describes the photo</span></span>{count(meta.alt_text.length, 500)}</span>
-              <input name="alt_text" maxLength={500} value={meta.alt_text} onChange={(e) => { setMeta({ ...meta, alt_text: e.target.value }); touch(); }} />
+              <textarea name="alt_text" rows={3} maxLength={500} value={meta.alt_text} onChange={(e) => { setMeta({ ...meta, alt_text: e.target.value }); touch(); }} />
             </label>
+            <div className="row" style={{ gap: 8, marginTop: -6 }}>
+              <button type="button" className="btn sm" onClick={writeAlt} disabled={busy !== "" || !altPhoto || altPhoto.startsWith("blob:")}>
+                <Icon name="spark" size={16} />{busy === "alt" ? "Looking at the photo…" : "Write alt text from the photo"}
+              </button>
+              {altPhoto?.startsWith("blob:") ? <span className="small muted">Save first to use an uploaded photo.</span> : null}
+            </div>
             <div className="row" style={{ gap: 6 }}>
               <Submit className="btn sm" formAction={regenerate} pending="Rewriting…" onClick={(e) => { if (dirty && !confirm("Rewrite this pin’s words? Unsaved changes are lost.")) e.preventDefault(); }}><Icon name="spark" size={16} />Rewrite this pin</Submit>
               <Submit className="btn sm" formAction={regenerateAll} pending="Rewriting all…" onClick={(e) => { if (!confirm("Rewrite the words of every unscheduled pin of this article?")) e.preventDefault(); }}>Rewrite all pins</Submit>
