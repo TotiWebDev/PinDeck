@@ -62,7 +62,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
   }
 
-  const text = (b: Box) => b.kind === "headline" ? pin.headline : b.kind === "subline" ? pin.subline : host;
+  const text = (b: Box) => b.kind === "headline" ? pin.headline : b.kind === "subline" ? pin.subline : b.kind === "tagline" ? pin.tagline ?? "" : b.kind === "text" ? b.text ?? "" : host;
 
   return new ImageResponse(
     <PinLayout boxes={boxes} photo={photoFor} text={text} background={background} />,

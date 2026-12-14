@@ -29,7 +29,7 @@ function TemplateForm({ t, sampleId }: { t?: Template; sampleId?: string }) {
           <label className="field grow">Background from Canva (PNG or JPG, 1000 × 1500){t?.background_url ? " — uploaded" : ""}<input type="file" name="background" accept=".png,.jpg,.jpeg" /></label>
           <label className="field grow">Brand font (TTF, OTF or WOFF){t?.font_url ? " — uploaded" : ""}<input type="file" name="font" accept=".ttf,.otf,.woff" /></label>
         </div>
-        <label className="field">Boxes (position in px on the 1000 × 1500 pin; kinds: image, headline, subline, url, panel; see lib/db.ts for every option)
+        <label className="field">Boxes (position in px on the 1000 × 1500 pin; kinds: image, headline, subline, tagline, text, url, panel; "text" shows its own "text" words, "stroke" and "strokeColor" outline the letters; see lib/db.ts for every option)
           <textarea name="boxes" rows={8} defaultValue={t ? JSON.stringify(t.boxes, null, 1) : EXAMPLE} style={{ fontFamily: "ui-monospace, monospace", fontSize: 12 }} />
         </label>
         <div><Submit className="btn primary">{t ? "Save" : "Add template"}</Submit></div>
@@ -60,7 +60,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
         <h2 style={{ fontSize: 16 }}>From Canva in three steps</h2>
         <span>1. In Canva, open your pin design (1000 × 1500), delete the photo and the text you want filled in, and download it as PNG.</span>
         <span>2. For each removed element, note its position and size from Canva’s Position panel (scale them if your design isn’t 1000 × 1500).</span>
-        <span>3. Upload the PNG below and enter those boxes. The post photo is drawn in “image” boxes, Gemini’s text in “headline” and “subline”, your domain in “url”.</span>
+        <span>3. Upload the PNG below and enter those boxes. The post photo is drawn in “image” boxes, Gemini’s text in “headline”, “subline” and “tagline”, fixed words in “text”, your domain in “url”.</span>
       </section>
       {templates.map((t) => <TemplateForm key={t.id} t={t} sampleId={sample} />)}
       <TemplateForm />

@@ -10,6 +10,9 @@ export const FONTS = {
   soft: { family: "Fraunces", files: { 700: "fraunces/files/fraunces-latin-800-normal.woff" }, em: 0.6, italic: false },
   marker: { family: "Permanent Marker", files: { 400: "permanent-marker/files/permanent-marker-latin-400-normal.woff" }, em: 0.68, italic: false },
   serif: { family: "Playfair Display", files: { 700: "playfair-display/files/playfair-display-latin-700-italic.woff" }, em: 0.5, italic: true },
+  bubble: { family: "Chewy", files: { 400: "chewy/files/chewy-latin-400-normal.woff" }, em: 0.44, italic: false },
+  brush: { family: "Kaushan Script", files: { 400: "kaushan-script/files/kaushan-script-latin-400-normal.woff" }, em: 0.5, italic: false },
+  script: { family: "Pacifico", files: { 400: "pacifico/files/pacifico-latin-400-normal.woff" }, em: 0.55, italic: false },
 } as const;
 
 // Used when a pin has no template: photo on top, solid band with the headline below.
@@ -56,7 +59,7 @@ export function PinLayout({ boxes, photo, text, background }: {
             ...at, display: "flex", fontFamily: f.family, fontStyle: f.italic ? "italic" : "normal",
             alignItems: "center", justifyContent: b.align === "center" ? "center" : b.align === "right" ? "flex-end" : "flex-start",
             textAlign: b.align ?? "left", fontSize: size, lineHeight: 1.08, fontWeight: f.weight,
-            color: b.color ?? "#111827", letterSpacing: b.spacing != null ? `${b.spacing}em` : b.kind === "headline" ? "-0.02em" : "0",
+            color: b.color ?? "#111827", ...(b.stroke ? { WebkitTextStroke: `${b.stroke}px ${b.strokeColor ?? "#111827"}` } : {}), letterSpacing: b.spacing != null ? `${b.spacing}em` : b.kind === "headline" ? "-0.02em" : "0",
           }}>{t}</div>
         );
       })}

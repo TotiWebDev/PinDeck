@@ -23,3 +23,12 @@ test("cleanBoxes keeps a focal point only in the x% y% form", () => {
   const [a, b] = cleanBoxes([{ kind: "image", x: 0, y: 0, w: 9, h: 9, pos: "30% 100%" }, { kind: "image", x: 0, y: 0, w: 9, h: 9, pos: "1px;x" }]);
   assert.equal(a.pos, "30% 100%"); assert.equal(b.pos, undefined);
 });
+
+test("cleanBoxes keeps fixed words only on text boxes, and a bounded outline", () => {
+  const [a, b] = cleanBoxes([
+    { kind: "text", x: 0, y: 0, w: 9, h: 9, text: "Remote\n  Work Guide", stroke: 99, strokeColor: "#2b2b2b", font: "bubble" },
+    { kind: "headline", x: 0, y: 0, w: 9, h: 9, text: "ignored", strokeColor: "url(x)" },
+  ]);
+  assert.equal(a.text, "Remote Work Guide"); assert.equal(a.stroke, 30); assert.equal(a.strokeColor, "#2b2b2b"); assert.equal(a.font, "bubble");
+  assert.equal(b.text, undefined); assert.equal(b.strokeColor, undefined);
+});

@@ -2,6 +2,9 @@
 import "@fontsource/fraunces/800.css";
 import "@fontsource/permanent-marker/400.css";
 import "@fontsource/playfair-display/700-italic.css";
+import "@fontsource/chewy/400.css";
+import "@fontsource/kaushan-script/400.css";
+import "@fontsource/pacifico/400.css";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Box } from "@/lib/db.ts";
@@ -17,7 +20,7 @@ type Style = { id: string; name: string; boxes: Box[]; background_url: string | 
 type Other = { id: string; title: string; photos: string[] };
 type Props = {
   editable: boolean; host: string; styles: Style[]; styleId: string; boxes: Box[];
-  photos: string[]; others: Other[]; used: string[]; brand: string[]; headline: string; subline: string;
+  photos: string[]; others: Other[]; used: string[]; brand: string[]; headline: string; subline: string; tagline: string;
   post: { id: string; title: string; url: string };
   pin: { id: string; title: string; description: string; alt_text: string };
   pins: { id: string; src: string; status: string; href: string }[];
@@ -25,8 +28,8 @@ type Props = {
 };
 
 const SWATCHES = ["#ffffff", "#111827", "#1f4d4a", "#3d8f95", "#c07f86", "#b8336a", "#f4f1ec", "#e8c26a"];
-const NAMES: Record<Box["kind"], string> = { image: "Photo", headline: "Headline", subline: "Subline", url: "Website", panel: "Shape" };
-const FONT_NAMES: Record<keyof typeof FONTS, string> = { sans: "Clean sans", soft: "Soft serif", marker: "Marker", serif: "Italic serif" };
+const NAMES: Record<Box["kind"], string> = { image: "Photo", headline: "Headline", subline: "Subline", tagline: "Tagline", text: "Text", url: "Website", panel: "Shape" };
+const FONT_NAMES: Record<keyof typeof FONTS, string> = { sans: "Clean sans", soft: "Soft serif", marker: "Marker", serif: "Italic serif", bubble: "Bubbly", brush: "Brush script", script: "Round script" };
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 const OFFSET = /^\s*-?[\d.]+px\s+-?[\d.]+px\s+0(px)?\s+/;
 const SNAP = 10;
@@ -76,7 +79,7 @@ function useAverages(srcs: string[]) {
  * A pin follows its template; small edits (words, photos, colours, nudges) keep that layout, "Unlock layout" allows adding and removing elements.
  * Everything is one form, saved only with Save.
  */
-type Each = Pick<Props, "editable" | "styleId" | "boxes" | "photos" | "headline" | "subline" | "pin"> & { stamp: string };
+type Each = Pick<Props, "editable" | "styleId" | "boxes" | "photos" | "headline" | "subline" | "tagline" | "pin"> & { stamp: string };
 
 /** Holds every pin of the article, so switching pins happens here without asking the server for the page again. */
 export function PinBuilder({ each, start, used, ...shared }: Omit<Props, keyof Each | "used"> & { each: Each[]; start: string; used: [string, string][] }) {
@@ -96,7 +99,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   const [boxes, setBoxes] = useState<Box[]>(p.boxes);
   const [styleId, setStyleId] = useState(p.styleId);
   const [sel, setSel] = useState<number | null>(null);
-  const [text, setText] = useState({ headline: p.headline, subline: p.subline });
+  const [text, setText] = useState({ headline: p.headline, subline: p.subline, tagline: p.tagline });
   const [meta, setMeta] = useState({ title: p.pin.title, description: p.pin.description, alt_text: p.pin.alt_text });
   const [dirty, setDirty] = useState(false);
   const [upload, setUpload] = useState<string>();
@@ -233,10 +236,13 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   };
   const leave = (e: React.MouseEvent) => { if (dirty && !confirm("Leave without saving? Your changes to this pin are lost.")) e.preventDefault(); };
 
+  const words = (t: Box) => t.kind === "text" ? t.text ?? "" : t.kind === "headline" || t.kind === "subline" || t.kind === "tagline" ? text[t.kind] : p.host;
+  const typeable = (t: Box) => t.kind === "headline" || t.kind === "subline" || t.kind === "tagline" || t.kind === "text";
+
   // Readability: each text box against what lies under its centre (the topmost shape, else the photo's average colour)
   const avg = useAverages([...new Set(boxes.filter((x) => x.kind === "image").map(photo).filter((x): x is string => !!x && !x.startsWith("blob:")))]);
   const warnings = boxes.flatMap((t, i) => {
-    if (!isText(t) || !(t.kind === "url" ? p.host : text[t.kind as "headline" | "subline"])) return [];
+    if (!isText(t) || !words(t)) return [];
     const cx = t.x + t.w / 2, cy = t.y + t.h / 2;
     let bg: RGBA | null = [255, 255, 255, 1];
     for (const u of boxes.slice(0, i)) {
@@ -252,9 +258,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   });
 
   const editText = typing !== null ? boxes[typing] : undefined;
-  const fitted = editText ? fitText(text[editText.kind as "headline" | "subline"] || " ", editText.w, editText.h, editText.size ?? 64, Math.min(editText.min ?? 28, editText.size ?? 64), (editText.upper ? 1.18 : 1) * fontOf(editText).em).size : 0;
+  const fitted = editText ? fitText(words(editText) || " ", editText.w, editText.h, editText.size ?? 64, Math.min(editText.min ?? 28, editText.size ?? 64), (editText.upper ? 1.18 : 1) * fontOf(editText).em).size : 0;
   const shadow = !b?.shadow ? "none" : OFFSET.test(b.shadow) ? "offset" : "soft";
-  const words = (t: Box) => (t.kind === "headline" ? text.headline : t.kind === "subline" ? text.subline : p.host);
   const filtered = p.others.filter((o) => o.title.toLowerCase().includes(query.trim().toLowerCase()));
 
   const thumb = (s: { boxes: Box[]; background_url: string | null }, w: number) => (
@@ -335,7 +340,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
               <div key={i} className={`hit${sel === i ? " on" : ""}`} title={label(boxes, i)}
                 style={{ left: x.x, top: x.y, width: x.w, height: x.h, outlineWidth: 2 / k, outlineOffset: 1 / k }}
                 onPointerDown={(e) => down(e, i, "move")} onPointerMove={move} onPointerUp={up}
-                onDoubleClick={() => { if (p.editable && (x.kind === "headline" || x.kind === "subline")) setTyping(i); }}>
+                onDoubleClick={() => { if (p.editable && typeable(x)) setTyping(i); }}>
                 {sel === i && p.editable && typing !== i ? HANDLES.map((h) => (
                   <span key={h} className={`grip ${h}`} style={{ width: 18 / k, height: 18 / k, margin: -9 / k, borderWidth: 2 / k }}
                     onPointerDown={(e) => down(e, i, h)} onPointerMove={move} onPointerUp={up} />
@@ -343,9 +348,9 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
               </div>
             ))}
             {editText ? (
-              <textarea autoFocus onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)} aria-label={`Type the ${NAMES[editText.kind].toLowerCase()}`} value={text[editText.kind as "headline" | "subline"]}
-                maxLength={editText.kind === "headline" ? 80 : 100}
-                onChange={(e) => { setText({ ...text, [editText.kind]: e.target.value.replace(/\n/g, " ") }); touch(); }}
+              <textarea autoFocus onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)} aria-label={`Type the ${NAMES[editText.kind].toLowerCase()}`} value={words(editText)}
+                maxLength={editText.kind === "headline" ? 80 : editText.kind === "tagline" ? 40 : 100}
+                onChange={(e) => { const v = e.target.value.replace(/\n/g, " "); if (editText.kind === "text") change({ text: v }, false); else { setText({ ...text, [editText.kind]: v }); touch(); } }}
                 onBlur={() => setTyping(null)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); setTyping(null); } }}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="ontype" style={{
@@ -430,6 +435,15 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
                   </label>
                 ) : null}
 
+                {isText(b) ? (
+                  <div className="stack" style={{ gap: 8 }}>
+                    <label className="lbl">Outline <span className="muted">{b.stroke ?? 0}</span>
+                      <input type="range" min={0} max={20} value={b.stroke ?? 0} onChange={(e) => change({ stroke: +e.target.value || undefined }, false)} onPointerDown={() => change({}, true)} />
+                    </label>
+                    {b.stroke ? <input type="color" value={hex(b.strokeColor ?? "#111827")} onChange={(e) => change({ strokeColor: e.target.value })} aria-label="Outline colour" /> : null}
+                  </div>
+                ) : null}
+
                 {b.kind === "panel" ? (
                   <>
                     <label className="lbl">Transparency <span className="muted">{Math.round((1 - alpha(b.fill)) * 100)}%</span>
@@ -477,9 +491,10 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
                 <div className="row" style={{ gap: 6 }}>
                   <button type="button" className="btn sm" onClick={() => add({ kind: "panel", x: 250, y: 600, w: 500, h: 300, fill: "#ffffff", radius: 40 })}>+ Shape</button>
                   <button type="button" className="btn sm" onClick={() => add({ kind: "image", x: 250, y: 500, w: 500, h: 500, n: 0, radius: 24 })}>+ Photo</button>
-                  {(["subline", "url"] as const).filter((x) => !boxes.some((y) => y.kind === x)).map((x) => (
+                  {(["subline", "tagline", "url"] as const).filter((x) => !boxes.some((y) => y.kind === x)).map((x) => (
                     <button key={x} type="button" className="btn sm" onClick={() => add({ kind: x, x: 100, y: 1300, w: 800, h: 80, size: 40, color: "#ffffff" })}>+ {NAMES[x]}</button>
                   ))}
+                  <button type="button" className="btn sm" onClick={() => add({ kind: "text", text: "Your words", x: 100, y: 1200, w: 800, h: 80, size: 40, color: "#ffffff" })}>+ Text</button>
                 </div>
               ) : <p className="small muted">The template sets the elements. Unlock to add, remove or reorder them.</p>}
             </section>
@@ -521,6 +536,9 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
             </label>
             <label className="lbl"><span className="lbl-head"><span>Subline</span>{count(text.subline.length, 100)}</span>
               <input name="subline" maxLength={100} value={text.subline} onChange={(e) => { setText({ ...text, subline: e.target.value }); touch(); }} />
+            </label>
+            <label className="lbl"><span className="lbl-head"><span>Tagline <span className="muted">shown only by templates with a tagline</span></span>{count(text.tagline.length, 40, 25)}</span>
+              <input name="tagline" maxLength={40} value={text.tagline} onChange={(e) => { setText({ ...text, tagline: e.target.value }); touch(); }} />
             </label>
             <label className="lbl"><span className="lbl-head"><span>Pinterest title <span className="muted">main keyword first</span></span>{count(meta.title.length, 100)}</span>
               <input name="title" maxLength={100} value={meta.title} onChange={(e) => { setMeta({ ...meta, title: e.target.value }); touch(); }} />
