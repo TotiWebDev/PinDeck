@@ -8,7 +8,7 @@ import { addLogin, changeEmail, changePassword, disconnectPinterest, removeLogin
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
-  const [s, me, people] = await Promise.all([getSettings(), currentLogin((await cookies()).get(COOKIE)?.value), accounts(true)]);
+  const [s, me, people] = await Promise.all([getSettings(), currentLogin((await cookies()).get(COOKIE)?.value), accounts()]);
   const current = <label className="field">Your current password<input type="password" name="current" required autoComplete="current-password" /></label>;
   return (
     <>

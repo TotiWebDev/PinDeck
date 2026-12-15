@@ -1,5 +1,5 @@
 import type { Box, Pin, Post } from "@/lib/db.ts";
-import { fitText } from "@/lib/fit.ts";
+import { fitText, measure } from "@/lib/fit.ts";
 
 /** The pin, drawn from its boxes on the 1000 × 1500 canvas. The server renders it to PNG (satori); the pin builder shows the same markup live. */
 export const W = 1000, H = 1500;
@@ -45,6 +45,12 @@ export function fontOf(b: Box) {
   return { ...f, weight: weights.includes(b.weight ?? 400) ? b.weight ?? 400 : weights[0] };
 }
 
+/** Width of a text box's words in its font, capitals and letter spacing (the same spacing PinLayout draws). */
+export function measureBox(b: Box) {
+  const f = fontOf(b);
+  return measure((f.files as Record<number, string>)[f.weight], f.em, !!b.upper, b.spacing ?? (b.kind === "headline" ? -0.02 : 0));
+}
+
 export function PinLayout({ boxes, photo, text, background }: {
   boxes: Box[]; photo: (b: Box) => string | undefined; text: (b: Box) => string; background?: string;
 }) {
@@ -64,7 +70,7 @@ export function PinLayout({ boxes, photo, text, background }: {
         const t = b.upper ? raw.toUpperCase() : raw;
         if (!t) return null;
         const f = fontOf(b);
-        const { size } = fitText(t, b.w, b.h, b.size ?? 64, Math.min(b.min ?? 28, b.size ?? 64), b.upper ? f.em * 1.18 : f.em);
+        const { size } = fitText(t, b.w, b.h, b.size ?? 64, Math.min(b.min ?? 28, b.size ?? 64), measureBox(b));
         return (
           <div key={i} style={{
             ...at, display: "flex", fontFamily: f.family, fontStyle: f.italic ? "italic" : "normal",
