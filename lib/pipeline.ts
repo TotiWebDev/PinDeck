@@ -12,6 +12,15 @@ const activeBoards = async () => must(await db.from("boards").select("*").eq("ac
 
 /** Gemini writes copy for `count` variations; each gets the next active style and its own photo from the article. */
 export async function makePins(postId: string, count?: number, onlyIfNone = false): Promise<Pin[]> {
+  if (!onlyIfNone) return draftPins(postId, count);
+  // Autopilot: only the run that flips autopilot_at from empty drafts this post (Sync button + cron at the same time)
+  const claimed = must(await db.from("posts").update({ autopilot_at: new Date().toISOString() }).eq("id", postId).is("autopilot_at", null).select("id"));
+  if (!claimed.length) return [];
+  try { return await draftPins(postId, count, true); }
+  catch (e) { await db.from("posts").update({ autopilot_at: null }).eq("id", postId); throw e; } // the next sync tries again
+}
+
+async function draftPins(postId: string, count?: number, onlyIfNone = false): Promise<Pin[]> {
   const s = await getSettings();
   let post = must(await db.from("posts").select("*").eq("id", postId).single()) as Post;
   // WordPress sync stores only titles and links: read the article's text and photos the first time pins are made
@@ -31,10 +40,9 @@ export async function makePins(postId: string, count?: number, onlyIfNone = fals
   const photos = [...new Set([post.image_url, ...(post.images ?? [])].filter((x): x is string => !!x))];
   const n = count ?? s.pins_per_post;
   const copy = await writeCopy(post, boards, n, s.voice);
-  // Counted after Gemini, right before the insert: "Another pin" continues the rotation, and a sync running at the
-  // same time (Sync button + cron) that already drafted this post's pins makes autopilot stop here
+  // Counted after Gemini, right before the insert: "Another pin" continues the rotation, and pins someone made
+  // by hand in the meantime make autopilot stop here
   const existing = must(await db.from("pins").select("id").eq("post_id", postId)).length;
-  // shortcut: two runs inserting within the same few ms can still both write; a unique claim column would close it if that ever happens
   if (onlyIfNone && existing) return [];
   must(await db.from("posts").update({ board_ids: copy.board_ids }).eq("id", postId));
   return must(await db.from("pins").insert(copy.pins.map((c, i) => ({

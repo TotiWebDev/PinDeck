@@ -22,7 +22,7 @@ import "@fontsource/archivo-black/400.css";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Box } from "@/lib/db.ts";
-import { FALLBACK, FONTS, H, PinLayout, W, fontOf } from "@/components/PinLayout.tsx";
+import { FALLBACK, FONTS, H, PinLayout, W, fontOf, measureBox } from "@/components/PinLayout.tsx";
 import { Icon } from "@/components/Icon.tsx";
 import { Submit } from "@/components/Submit.tsx";
 import { fitText } from "@/lib/fit.ts";
@@ -318,7 +318,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   });
 
   const editText = typing !== null ? boxes[typing] : undefined;
-  const fitted = editText ? fitText(words(editText) || " ", editText.w, editText.h, editText.size ?? 64, Math.min(editText.min ?? 28, editText.size ?? 64), (editText.upper ? 1.18 : 1) * fontOf(editText).em).size : 0;
+  const fitted = editText ? fitText(words(editText) || " ", editText.w, editText.h, editText.size ?? 64, Math.min(editText.min ?? 28, editText.size ?? 64), measureBox(editText)).size : 0;
   const shadow = !b?.shadow ? "none" : OFFSET.test(b.shadow) ? "offset" : "soft";
   const filtered = p.others.filter((o) => o.title.toLowerCase().includes(query.trim().toLowerCase()));
 

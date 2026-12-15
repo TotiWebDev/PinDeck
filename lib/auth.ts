@@ -38,20 +38,13 @@ function envLogin(): Login | null {
   return email && pw ? { id: "env", email, password_hash: pw } : null;
 }
 
-// shortcut: logins are cached per server instance for 30 s, so a removed login or an old password can keep working
-// up to 30 s on another instance; drop the cache (always read fresh) if that ever matters
-let cache: { at: number; rows: Login[] } | undefined;
-export const forgetLogins = () => { cache = undefined; };
-
-/** Saved logins, else the Vercel one. Fails closed on database errors, except while migration 0007 has not run. */
-export async function accounts(fresh = false): Promise<Login[]> {
-  if (fresh || !cache || Date.now() - cache.at > 30_000) {
-    const r = await db.from("logins").select("*").order("created_at");
-    if (r.error && !/logins/.test(r.error.message)) throw new Error(r.error.message);
-    cache = { at: Date.now(), rows: (r.data ?? []) as Login[] };
-  }
-  const env = envLogin();
-  return cache.rows.length ? cache.rows : env ? [env] : [];
+/** Saved logins, else the Vercel one; read fresh on every check so a removed login or changed password ends at once.
+ *  Fails closed on database errors, except while migration 0007 has not run. */
+export async function accounts(): Promise<Login[]> {
+  const r = await db.from("logins").select("*").order("created_at");
+  if (r.error && !/logins/.test(r.error.message)) throw new Error(r.error.message);
+  const rows = (r.data ?? []) as Login[], env = envLogin();
+  return rows.length ? rows : env ? [env] : [];
 }
 
 export async function currentLogin(value: string | undefined): Promise<Login | null> {
@@ -69,7 +62,7 @@ export async function passwordOk(l: Login | undefined, password: string): Promis
 }
 
 export async function checkLogin(email: string, password: string): Promise<Login | null> {
-  const l = (await accounts(true)).find((x) => x.email === normUser(email));
+  const l = (await accounts()).find((x) => x.email === normUser(email));
   return (await passwordOk(l, password)) ? l! : null;
 }
 
