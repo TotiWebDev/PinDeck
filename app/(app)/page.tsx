@@ -6,9 +6,9 @@ import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { createPinsForPost, retry, retryAll } from "@/app/actions.ts";
+import { ITEM_SEL as SEL, toItem, type ItemRow as Row } from "@/lib/pinitem.ts";
+import { PinButton } from "@/components/PinDialog.tsx";
 
-type Row = { id: string; publish_at: string; status: string; error: string | null; boards: { name: string }; pins: { id: string; title: string; headline: string; updated_at: string; posts: { id: string; title: string } } };
-const SEL = "id, publish_at, status, error, boards(name), pins(id, title, headline, updated_at, posts(id, title))";
 type Draft = { id: string; updated_at: string; headline: string; posts: { id: string; title: string }; schedules: { status: string }[] };
 
 export default async function Today({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
@@ -28,6 +28,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     db.from("pins").select("id, updated_at, headline, posts(id, title), schedules(status)").order("created_at", { ascending: false }),
     db.from("posts").select("id, title, image_url, published_at, pins(id)").order("published_at", { ascending: false }).limit(1),
   ]);
+  const boards = must(await db.from("boards").select("id, name").order("name")) as { id: string; name: string }[];
   const rows = must(todayRows) as unknown as Row[];
   const fails = must(failed) as unknown as Row[];
   const drafts = (must(pinsRes) as unknown as Draft[]).filter((p) => !p.schedules.some((x) => x.status !== "failed"));
@@ -116,12 +117,12 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
             {rows.length ? (
               <div className="list">
                 {rows.map((r) => (
-                  <div className="listrow" key={r.id}>
+                  <PinButton key={r.id} className="pin-open listrow" it={toItem(r, s.tz)} boards={boards} back="/" today={today}>
                     <span className="time">{fmt(r.publish_at, s.tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
                     <img className="thumb" src={pinImagePath(r.pins)} alt="" />
-                    <span className="grow"><Link href={`/studio/${r.pins.posts.id}`} style={{ color: "var(--text)", fontWeight: 600 }}>{r.pins.title}</Link><br /><span className="small muted">to {r.boards.name}</span></span>
+                    <span className="grow"><span style={{ fontWeight: 600 }}>{r.pins.title}</span><br /><span className="small muted">to {r.boards.name}</span></span>
                     <span className={`tag ${r.status}`}>{r.status}</span>
-                  </div>
+                  </PinButton>
                 ))}
               </div>
             ) : <p className="muted">Nothing scheduled today. <Link href="/calendar">Open the calendar</Link> to see the gaps.</p>}
@@ -139,7 +140,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
                   <span className="small" style={{ color: "var(--status-failed-ink)" }}>{r.boards.name}: {r.error}</span>
                   <div className="row" style={{ gap: 6 }}>
                     <form action={retry}><input type="hidden" name="schedule_id" value={r.id} /><input type="hidden" name="back" value="/" /><Submit className="btn sm primary" pending="Retrying…">Retry</Submit></form>
-                    <Link className="btn sm" href={`/studio/${r.pins.posts.id}`}>Edit pin</Link>
+                    <PinButton className="btn sm" it={toItem(r, s.tz)} boards={boards} back="/" today={today}>Details</PinButton>
                   </div>
                 </div>
               </div>

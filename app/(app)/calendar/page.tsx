@@ -2,15 +2,10 @@ import Link from "next/link";
 import { Flash } from "@/components/Flash.tsx";
 import { Icon } from "@/components/Icon.tsx";
 import { pinImagePath } from "@/lib/pinimage.ts";
+import { ITEM_SEL, hm, toItem, type ItemRow } from "@/lib/pinitem.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { CalendarGrid } from "./CalendarGrid.tsx";
-
-type Row = {
-  id: string; publish_at: string; status: string; board_id: string; error: string | null; pinterest_pin_id: string | null; published_at: string | null;
-  boards: { name: string }; pins: { id: string; title: string; description: string; updated_at: string; post_id: string; posts: { url: string } };
-};
-const hm = (iso: string, tz: string) => fmt(iso, tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ m?: string; day?: string; edit?: string; error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -24,11 +19,15 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const days = Array.from({ length: Math.ceil((weekday + inMonthDays) / 7) * 7 }, (_, i) => addDays(gridStart, i));
   const prev = addDays(first, -1).slice(0, 7), next = addDays(first, 32).slice(0, 7);
 
-  const rows = must(await db.from("schedules").select("id, publish_at, status, board_id, error, pinterest_pin_id, published_at, boards(name), pins(id, title, description, updated_at, post_id, posts(url))")
+  const rows = must(await db.from("schedules").select(ITEM_SEL)
     .gte("publish_at", zonedToUtc(days[0], "00:00", s.tz).toISOString())
     .lt("publish_at", zonedToUtc(addDays(days[days.length - 1], 1), "00:00", s.tz).toISOString())
-    .order("publish_at")) as unknown as Row[];
-  const byDay = new Map<string, Row[]>();
+    .order("publish_at")) as unknown as ItemRow[];
+  // Waiting = drafted, with no schedule that is still going out or already out (a failed one doesn't count)
+  const pinRows = must(await db.from("pins").select("id, title, updated_at, post_id, posts(title, url), schedules(status)").order("created_at", { ascending: false })) as unknown as
+    { id: string; title: string; updated_at: string; post_id: string; posts: { title: string; url: string }; schedules: { status: string }[] }[];
+  const waiting = pinRows.filter((p) => !p.schedules.some((x) => x.status !== "failed"));
+  const byDay = new Map<string, ItemRow[]>();
   for (const r of rows) { const d = localDate(new Date(r.publish_at), s.tz); byDay.set(d, [...(byDay.get(d) ?? []), r]); }
   const editing = rows.find((r) => r.id === sp.edit);
   const boards = must(await db.from("boards").select("id, name").order("name")) as { id: string; name: string }[];
@@ -56,7 +55,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         {kpis.map(([l, v, n, c]) => <div key={l} className={`kpi ${c}`}><span className="label">{l}</span><span className="v">{v}</span><span className="n">{n}</span></div>)}
       </section>
 
-      <CalendarGrid today={today} nowHm={hm(new Date().toISOString(), s.tz)} back={back} boards={boards} openId={editing?.id}
+      <CalendarGrid today={today} nowHm={hm(new Date().toISOString(), s.tz)} slots={s.slots} back={back} boards={boards} openId={editing?.id}
+        draftCount={waiting.length} drafts={waiting.slice(0, 40).map((p) => ({ id: p.id, src: pinImagePath(p), title: p.title, postId: p.post_id, postTitle: p.posts.title, url: p.posts.url }))}
         selectedLabel={fmt(selected + "T12:00:00Z", "UTC", { weekday: "long", day: "numeric", month: "long" })}
         header={
           <div className="card-head" style={{ marginBottom: 16 }}>
@@ -75,12 +75,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
             className: ["day", d === today ? "today" : "", d.startsWith(month) ? "" : "out"].join(" "),
             label: `${fmt(d + "T12:00:00Z", "UTC", { weekday: "long", day: "numeric", month: "long" })}: ${items.length} pins`,
             count: d.startsWith(month) && d >= today ? `${items.filter((r) => r.status !== "failed").length}/${s.daily_cap}` : undefined,
-            items: items.map((r) => ({
-              id: r.id, src: pinImagePath(r.pins), status: r.status, date: d, time: hm(r.publish_at, s.tz), when: fmt(r.publish_at, s.tz),
-              board: r.board_id, boardName: r.boards.name, title: r.pins.title, description: r.pins.description, url: r.pins.posts.url, postId: r.pins.post_id,
-              error: r.error, pinUrl: r.pinterest_pin_id ? `https://www.pinterest.com/pin/${r.pinterest_pin_id}/` : null,
-              publishedWhen: r.published_at ? fmt(r.published_at, s.tz) : null,
-            })),
+            items: items.map((r) => toItem(r, s.tz)),
           };
         })} />
     </>

@@ -304,7 +304,7 @@ export async function deletePin(form: FormData) {
 }
 
 export async function schedule(form: FormData) {
-  await run(`/studio/${str(form, "post_id", 64)}?step=schedule`, async () => {
+  await run(str(form, "back", 200) || `/studio/${str(form, "post_id", 64)}?step=schedule`, async () => {
     const s = await getSettings();
     const mode = (["auto", "at", "now"].includes(str(form, "mode")) ? str(form, "mode") : "auto") as "auto" | "at" | "now";
     const at = mode === "at" ? zonedToUtc(str(form, "date", 10), str(form, "time", 5), s.tz) : undefined;
@@ -312,7 +312,7 @@ export async function schedule(form: FormData) {
     const pinIds = form.getAll("pin_ids").map(String);
     if (!pinIds.length) throw new Error("Tick at least one pin.");
     if (form.get("confirm_rights") !== "on" || form.get("confirm_link") !== "on") throw new Error("Confirm both checks before adding pins to the schedule.");
-    const r = await schedulePins(pinIds, mode, at, form.getAll("board_ids").map(String));
+    const r = await schedulePins(pinIds, mode, at, form.getAll("board_ids").map(String).filter(Boolean));
     if (mode === "now") await publishDue();
     const why = !r.boards ? "there is no active board: sync or add boards on the Boards page"
       : r.boardsFull ? `this article already has a pin on ${r.boards === 1 ? "the only board" : `all ${r.boards} boards`} you can use, and repeats on a board are off. Set “Days before a board repeats an article” in Settings, add a board, or tick another one`

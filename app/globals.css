@@ -327,3 +327,12 @@ tbody tr:hover{background:#fbfbfc}
 .pin-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:14px}
 .pin-facts dt{color:var(--muted)}.pin-facts dd{margin:0;overflow-wrap:anywhere}
 @media (max-width:700px){.pin-dialog-body{grid-template-columns:1fr}.pin-dialog-img{width:160px;justify-self:center}}
+.tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px;max-height:260px;overflow-y:auto;padding:2px}
+.tray .thumb-btn{padding:0;border:0;background:none;border-radius:8px;touch-action:none;line-height:0;cursor:grab}
+.tray .thumb-btn .thumb{width:100%;border-radius:8px}
+.tray .thumb-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pin-open{border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:12px;padding:0}
+.pin-open.listrow{width:100%;padding:12px 8px}
+.pin-open:hover{background:var(--accent-soft)}
+.pin-open.link{color:var(--accent);font-weight:500;padding:0}.pin-open.link:hover{background:none;text-decoration:underline}
+.pin-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
