@@ -221,6 +221,7 @@ tbody tr:hover{background:var(--ground)}
 .rail-del{position:absolute;top:4px;right:4px;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(17,24,39,.72);color:#fff;cursor:pointer;opacity:0;transition:opacity .15s}
 .rail-item:hover .rail-del,.rail-del:focus-visible{opacity:1}.rail-del:hover{background:var(--negative)}
 @media (hover:none){.rail-del{opacity:1}}
+.rail-dup{right:34px}.rail-dup[aria-busy=true]{opacity:1}.rail-dup:hover{background:var(--ink,#111827)}
 .studio-rail .new{width:100%;border:2px dashed var(--control);background:var(--surface)}
 .studio-rail summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)}
 .studio-rail details>div{display:flex;flex-direction:column;gap:14px;margin-top:10px}

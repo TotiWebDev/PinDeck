@@ -77,13 +77,27 @@ export async function importUrls(urls: string[]) {
   return { ids: ids.filter(Boolean), errors };
 }
 
-/** Rewrites the copy of one pin in place (Studio "Regenerate"). */
-export async function regeneratePin(pinId: string) {
+/** Fresh words for one pin from Gemini: headline, subline, tagline, title, description, alt text. */
+async function freshCopy(pinId: string) {
   const s = await getSettings();
   const pin = must(await db.from("pins").select("*, posts(*)").eq("id", pinId).single());
   const copy = await writeCopy(pin.posts as Post, await activeBoards(), 1, s.voice);
   if (!copy.pins[0]) throw new Error("Gemini returned no copy. Try again.");
-  must(await db.from("pins").update({ ...copy.pins[0], updated_at: new Date().toISOString() }).eq("id", pinId));
+  return { pin: pin as Pin, words: copy.pins[0] };
+}
+
+/** Rewrites the copy of one pin in place (Studio "Regenerate"). */
+export async function regeneratePin(pinId: string) {
+  const { words } = await freshCopy(pinId);
+  must(await db.from("pins").update({ ...words, updated_at: new Date().toISOString() }).eq("id", pinId));
+}
+
+/** A new draft with the pin's photo, style and layout but freshly written words (Studio "Duplicate"). Returns its id. */
+export async function duplicatePin(pinId: string): Promise<string> {
+  const { pin, words } = await freshCopy(pinId);
+  return must(await db.from("pins").insert({
+    post_id: pin.post_id, template_id: pin.template_id, image_url: pin.image_url, boxes: pin.boxes, ...words,
+  }).select("id").single()).id;
 }
 
 /** Board order for a post: chosen boards, else boards mapped to its categories, else Gemini's picks, then the rest by priority. */

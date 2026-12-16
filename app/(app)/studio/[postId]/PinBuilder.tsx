@@ -20,7 +20,7 @@ import { Submit } from "@/components/Submit.tsx";
 import { fitText } from "@/lib/fit.ts";
 import { snapMove, snapResize } from "@/lib/snap.ts";
 import { over, parse, ratio, type RGBA } from "@/lib/contrast.ts";
-import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, saveTemplate as saveTemplateForm, applyStyleToAll, deletePin, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
+import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, saveTemplate as saveTemplateForm, applyStyleToAll, deletePin, duplicate, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
 
 type Style = { id: string; name: string; boxes: Box[]; background_url: string | null; font_url?: string | null };
 type Other = { id: string; title: string; photos: string[] };
@@ -286,6 +286,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   const del = (e: React.MouseEvent, current: boolean) => {
     if (!confirm(dirty && !current ? "Delete that pin? Your unsaved changes to this pin are lost." : "Delete this pin? This can’t be undone.")) e.preventDefault();
   };
+  const [dupping, setDupping] = useState<string | null>(null); // Gemini writes the copy's words: a few seconds
+  useEffect(() => setDupping(null), [p.pins]); // the server's answer (new pin or error) brings a fresh pin list
   const leave = (e: React.MouseEvent) => { if (dirty && !confirm("Leave without saving? Your changes to this pin are lost.")) e.preventDefault(); };
 
   const words = (t: Box) => t.kind === "text" ? t.text ?? "" : t.kind === "headline" || t.kind === "subline" || t.kind === "tagline" ? text[t.kind] : p.host;
@@ -335,6 +337,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
 
   return (<>
     {p.tpl ? null : <form id="delpin" action={deletePin} hidden><input type="hidden" name="post_id" value={p.post.id} /><input type="hidden" name="keep" value={p.pin.id} /></form>}
+    {p.tpl ? null : <form id="duppin" action={duplicate} hidden><input type="hidden" name="post_id" value={p.post.id} /></form>}
     <form action={p.tpl ? saveTemplateForm : savePin} className={`pinstudio${p.tpl ? " tplmode" : ""}`}>
       {brandUrl ? <style>{`@font-face{font-family:"Brand font";src:url(${JSON.stringify(brandUrl)})}`}</style> : null}
       <input type="hidden" name="pin_id" value={p.pin.id} />
@@ -377,6 +380,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
             <img src={x.src} alt={`Pin ${i + 1}`} />
             <span><strong>Pin {i + 1}</strong><br />{x.status}</span>
           </Link>
+          <button type="submit" form="duppin" name="pin_id" value={x.id} className="rail-del rail-dup" aria-label={`Duplicate pin ${i + 1}`} title="Duplicate with new words"
+            disabled={dupping !== null} aria-busy={dupping === x.id} onClick={(e) => { leave(e); if (!e.defaultPrevented) setDupping(x.id); }}>{dupping === x.id ? "…" : <Icon name="copy" size={14} />}</button>
           {x.status === "Draft" ? <button type="submit" form="delpin" name="pin_id" value={x.id} className="rail-del" aria-label={`Delete pin ${i + 1}`} title="Delete this pin"
             onClick={(e) => del(e, x.id === p.pin.id)}><Icon name="trash" size={14} /></button> : null}
           </div>); };
