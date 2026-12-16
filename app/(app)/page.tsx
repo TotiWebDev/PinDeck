@@ -117,7 +117,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
               <div className="list">
                 {[...byPost].slice(0, 4).map(([id, p]) => (
                   <div key={id} className="listrow">
-                    <div className="row" style={{ gap: 6, flexWrap: "nowrap", flex: "none" }}>
+                    <div className="row thumbs" style={{ gap: 6, flexWrap: "nowrap", flex: "none" }}>
                       {p.pins.slice(0, 3).map((d) => <img key={d.id} className="thumb" src={pinImagePath(d)} alt="" />)}
                     </div>
                     <span className="grow"><strong>{p.title}</strong><br /><span className="small muted">{p.pins.length} {p.pins.length === 1 ? "pin" : "pins"} drafted, not scheduled</span></span>

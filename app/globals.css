@@ -386,3 +386,4 @@ kbd{font:600 11px/1 var(--font-sans);border:1px solid var(--border);border-radiu
 .notice.health{align-items:center;gap:12px;padding:12px 14px}
 .kpi.scheduled .v{color:var(--accent)}.kpi.failed .v{color:var(--negative)}
 @media (max-width:900px){.search-key{display:none}}
+@media (max-width:520px){.thumbs .thumb:nth-child(n+2){display:none}}
