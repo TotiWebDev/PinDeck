@@ -9,6 +9,7 @@ import { importPosts, importUrls, makePins, publishDue, regeneratePin, scheduleP
 import { boardsSynced, createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 import { BUILT_IN } from "@/lib/styles.ts";
+import { pinImagePath } from "@/lib/pinimage.ts";
 import { describePhoto } from "@/lib/gemini.ts";
 import sharp from "sharp";
 
@@ -427,4 +428,25 @@ export async function addBuiltInStyles() {
     if (rows.length) must(await db.from("templates").insert(rows));
     return rows.length ? `${rows.length} styles added. New pins rotate through every active template.` : "The built-in styles are already here.";
   });
+}
+
+export type Hit = { kind: "Page" | "Article" | "Pin" | "Board"; label: string; sub: string; href: string; img?: string };
+
+/** Top-bar search: a few articles, pins and boards whose title or name contains the words. */
+export async function search(query: string): Promise<Hit[]> {
+  await guard();
+  const q = String(query).trim().slice(0, 80).replace(/[%_\\]/g, "");
+  if (q.length < 2) return [];
+  const like = `%${q}%`;
+  const [posts, pins, boards] = await Promise.all([
+    db.from("posts").select("id, title, published_at").ilike("title", like).order("published_at", { ascending: false }).limit(5),
+    db.from("pins").select("id, title, updated_at, post_id, posts(title)").ilike("title", like).order("updated_at", { ascending: false }).limit(5),
+    db.from("boards").select("id, name").ilike("name", like).order("name").limit(4),
+  ]);
+  return [
+    ...must(posts).map((p): Hit => ({ kind: "Article", label: p.title, sub: "Open its pins", href: `/studio/${p.id}` })),
+    ...(must(pins) as unknown as { id: string; title: string; updated_at: string; post_id: string; posts: { title: string } }[])
+      .map((p): Hit => ({ kind: "Pin", label: p.title, sub: p.posts.title, href: `/studio/${p.post_id}?pin=${p.id}`, img: pinImagePath(p) })),
+    ...must(boards).map((b): Hit => ({ kind: "Board", label: b.name, sub: "Its pins on the calendar", href: `/calendar?board=${b.id}` })),
+  ];
 }

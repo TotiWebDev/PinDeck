@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { ColorList, TimeList } from "./Fields.tsx";
 import { getSettings } from "@/lib/db.ts";
 import { accounts, COOKIE, currentLogin } from "@/lib/auth.ts";
 import { Submit } from "@/components/Submit.tsx";
@@ -78,8 +79,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <form action={saveSettings} className="card pad stack">
         <h2 style={{ fontSize: 16 }}>Schedule</h2>
         <div className="row" style={{ alignItems: "flex-end" }}>
-          <label className="field">Timezone<input name="tz" defaultValue={s.tz} required /></label>
-          <label className="field grow">Times of day (comma-separated)<input name="slots" defaultValue={s.slots.join(", ")} required /></label>
+          <label className="field">Timezone<input name="tz" list="timezones" defaultValue={s.tz} required /></label>
+          <datalist id="timezones">{Intl.supportedValuesOf("timeZone").map((z) => <option key={z} value={z} />)}</datalist>
+        </div>
+        <div className="row">
+          <TimeList name="slots" initial={s.slots} />
         </div>
         <div className="row" style={{ alignItems: "flex-end" }}>
           <label className="field">Max pins a day<input name="daily_cap" type="number" min={1} max={50} defaultValue={s.daily_cap} /></label>
@@ -89,9 +93,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </div>
         <label className="box check"><input type="checkbox" name="autopilot" defaultChecked={s.autopilot} />Auto-draft: when a new WordPress post is published, draft its pins for me to review. Nothing is published until I schedule it.</label>
         <h2 style={{ fontSize: 16, marginTop: 8 }}>Brand colours</h2>
-        <label className="field">Colours offered on every pin (hex, comma-separated, up to 12)
-          <input name="brand_colors" defaultValue={(s.brand_colors ?? []).join(", ")} placeholder="#1f5f63, #b8336a, #f4f1ec" />
-        </label>
+        <ColorList name="brand_colors" initial={s.brand_colors ?? []} />
         <h2 style={{ fontSize: 16, marginTop: 8 }}>Writing voice for Gemini</h2>
         <label className="field">Tone, language and words to avoid<textarea name="voice" rows={3} maxLength={1000} defaultValue={s.voice} /></label>
         <div><Submit className="btn primary">Save settings</Submit></div>

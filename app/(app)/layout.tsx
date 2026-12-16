@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Submit } from "@/components/Submit.tsx";
 import { Nav } from "@/components/Nav.tsx";
+import { Search } from "@/components/Search.tsx";
 import { Mark } from "@/components/Mark.tsx";
 import { Icon } from "@/components/Icon.tsx";
 import { db, getSettings, must } from "@/lib/db.ts";
@@ -24,10 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
       <div className="content">
         <header className="top">
-          <form action="/posts" className="search" role="search">
-            <Icon name="search" />
-            <input name="q" type="search" aria-label="Search posts" placeholder="Search posts and pins" />
-          </form>
+          <Search />
           <div className="end">
             <span className="chip line hide-s" title="All times are shown in this timezone"><Icon name="clock" size={16} />{s.tz}</span>
             {s.pinterest_username
