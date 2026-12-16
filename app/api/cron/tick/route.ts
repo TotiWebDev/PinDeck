@@ -1,5 +1,7 @@
 import { safeEqual } from "@/lib/auth.ts";
 import { tick } from "@/lib/pipeline.ts";
+import { db, getSettings } from "@/lib/db.ts";
+import { sendAlert } from "@/lib/alert.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -8,10 +10,18 @@ export const maxDuration = 60;
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !safeEqual(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) return new Response("Unauthorized", { status: 401 });
+  // Each run is recorded for the health banner; errors are ignored while migration 0011 has not run
   try {
-    return Response.json(await tick());
+    const r = await tick();
+    await db.from("settings").update({ last_tick_at: new Date().toISOString(), last_tick_error: null }).eq("id", 1);
+    return Response.json(r);
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    const error = e instanceof Error ? e.message : String(e);
+    const before = (await getSettings().catch(() => null)) as { last_tick_error?: string | null } | null;
+    await db.from("settings").update({ last_tick_at: new Date().toISOString(), last_tick_error: error }).eq("id", 1);
+    // One email when the job starts failing (or fails differently), not one every 5 minutes
+    if (before && before.last_tick_error !== error) await sendAlert("the publishing job failed", `The job that publishes pins and syncs your blog failed:\n\n${error}\n\nIt runs again in 5 minutes. ${process.env.APP_URL ?? ""}`);
+    return Response.json({ error }, { status: 500 });
   }
 }
 export const POST = GET;

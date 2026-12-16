@@ -4,6 +4,7 @@ import { writeCopy } from "./gemini.ts";
 import { createPin } from "./pinterest.ts";
 import { pinImageUrl, pinLink } from "./pinimage.ts";
 import { nextAttempt } from "./retry.ts";
+import { failureEmail, sendAlert } from "./alert.ts";
 import { syncPosts } from "./wordpress.ts";
 import { fetchPage } from "./extract.ts";
 import { BUILT_IN } from "./styles.ts";
@@ -156,8 +157,9 @@ export async function waitingPins() {
 /** Publishes due pins. Claims each row first so two overlapping runs never post the same pin twice. */
 export async function publishDue(limit = 10) {
   // A run that died mid-post leaves rows in "publishing"; the pin may or may not be live, so a person must check
-  await db.from("schedules").update({ status: "failed", error: "Interrupted, check Pinterest before retrying" })
-    .eq("status", "publishing").lt("publish_at", new Date(Date.now() - 10 * 60_000).toISOString());
+  const interrupted = (await db.from("schedules").update({ status: "failed", error: "Interrupted, check Pinterest before retrying" })
+    .eq("status", "publishing").lt("publish_at", new Date(Date.now() - 10 * 60_000).toISOString()).select("id")).data ?? [];
+  const gaveUp = interrupted.map((r) => r.id as string); // pins that end this run failed for good: one email lists them
   const due = must(await db.from("schedules").select("*").eq("status", "scheduled").lte("publish_at", new Date().toISOString()).order("publish_at").limit(limit)) as Schedule[];
   let ok = 0, failed = 0;
   for (const s of due) {
@@ -174,9 +176,16 @@ export async function publishDue(limit = 10) {
       ok++;
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
-      await db.from("schedules").update({ ...nextAttempt(s.attempts, new Date()), error }).eq("id", s.id);
+      const next = nextAttempt(s.attempts, new Date());
+      await db.from("schedules").update({ ...next, error }).eq("id", s.id);
+      if (next.status === "failed") gaveUp.push(s.id);
       failed++;
     }
+  }
+  if (gaveUp.length) {
+    const rows = (await db.from("schedules").select("error, boards(name), pins(title)").in("id", gaveUp)).data ?? [];
+    const mail = failureEmail(rows.map((r) => ({ title: (r.pins as unknown as { title: string }).title, board: (r.boards as unknown as { name: string }).name, error: r.error ?? "" })), process.env.APP_URL);
+    await sendAlert(mail.subject, mail.text);
   }
   return { ok, failed };
 }

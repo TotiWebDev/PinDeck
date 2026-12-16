@@ -10,6 +10,7 @@ import { boardsSynced, createBoard, fetchUsername, syncBoards } from "@/lib/pint
 import { zonedToUtc } from "@/lib/time.ts";
 import { BUILT_IN } from "@/lib/styles.ts";
 import { pinImagePath } from "@/lib/pinimage.ts";
+import { sendAlert } from "@/lib/alert.ts";
 import { describePhoto } from "@/lib/gemini.ts";
 import sharp from "sharp";
 
@@ -393,6 +394,15 @@ export async function updateBoard(form: FormData) {
       active: form.get("active") === "on", priority: int(form, "priority", 1, 3),
       daily_cap: int(form, "daily_cap", 1, 20), categories: list(form, "categories"),
     }).eq("id", str(form, "board_id", 64)));
+  });
+}
+
+/** Settings "Send a test alert": checks the email set-up end to end. */
+export async function testAlert() {
+  await run("/settings", async () => {
+    const r = await sendAlert("test alert", "This is a test. When a pin can’t be published after its retries, or the publishing job fails, you’ll get an email like this.");
+    if (!r.sent) throw new Error(`Alert not sent: ${r.why}.`);
+    return "Test alert sent. Check your inbox (and spam).";
   });
 }
 

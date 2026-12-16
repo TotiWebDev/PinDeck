@@ -8,6 +8,7 @@ import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { createPinsForPost, retry, retryAll } from "@/app/actions.ts";
 import { ITEM_SEL as SEL, toItem, type ItemRow as Row } from "@/lib/pinitem.ts";
 import { PinButton } from "@/components/PinDialog.tsx";
+import { healthIssues } from "@/lib/health.ts";
 
 type Draft = { id: string; updated_at: string; headline: string; posts: { id: string; title: string }; schedules: { status: string }[] };
 
@@ -29,6 +30,14 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     db.from("posts").select("id, title, image_url, published_at, pins(id)").order("published_at", { ascending: false }).limit(1),
   ]);
   const boards = must(await db.from("boards").select("id, name").order("name")) as { id: string; name: string }[];
+  const [overdue, recent] = await Promise.all([
+    db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "scheduled").lt("publish_at", new Date(Date.now() - 15 * 60_000).toISOString()),
+    db.from("schedules").select("error").eq("status", "failed").gte("publish_at", new Date(Date.now() - 86_400_000).toISOString()).limit(50),
+  ]);
+  const issues = healthIssues(s, {
+    now: new Date(), envToken: !!process.env.PINTEREST_ACCESS_TOKEN?.trim(), wpUrl: !!process.env.WP_URL,
+    overdue: overdue.count ?? 0, recentFailures: recent.data ?? [], fmt: (iso) => fmt(iso, s.tz),
+  });
   const rows = must(todayRows) as unknown as Row[];
   const fails = must(failed) as unknown as Row[];
   const drafts = (must(pinsRes) as unknown as Draft[]).filter((p) => !p.schedules.some((x) => x.status !== "failed"));
@@ -52,6 +61,17 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
         </div>
       </div>
       <Flash sp={sp} />
+      {issues.length ? (
+        <section className="stack" style={{ gap: 8 }} aria-label="Connection health">
+          {issues.map((x) => (
+            <div key={x.text} className={`notice row health ${x.level === "warn" ? "warn" : ""}`} role={x.level === "bad" ? "alert" : "status"} style={{ flexWrap: "nowrap" }}>
+              <Icon name="alert" size={20} />
+              <span className="grow">{x.text}</span>
+              <Link className="btn sm" href={x.href}>{x.action}</Link>
+            </div>
+          ))}
+        </section>
+      ) : null}
       {fails.length ? (
         <section className="notice failbar" role="alert" aria-labelledby="fail-h">
           <Icon name="alert" size={22} />

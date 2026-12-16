@@ -383,3 +383,4 @@ select.sm{height:36px;font-size:13px}
 .review-img{width:100%;aspect-ratio:var(--pin-ratio);object-fit:cover;border-radius:16px;background:var(--raised)}
 @media (max-width:760px){.review{grid-template-columns:1fr}.review-img{max-width:260px;justify-self:center}}
 kbd{font:600 11px/1 var(--font-sans);border:1px solid var(--border);border-radius:5px;padding:2px 5px;background:var(--surface)}
+.notice.health{align-items:center;gap:12px;padding:12px 14px}

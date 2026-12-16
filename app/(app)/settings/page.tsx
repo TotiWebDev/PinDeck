@@ -5,7 +5,7 @@ import { accounts, COOKIE, currentLogin } from "@/lib/auth.ts";
 import { Submit } from "@/components/Submit.tsx";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
-import { addLogin, changeEmail, changePassword, disconnectPinterest, removeLogin, saveSettings, syncPinterestBoards } from "@/app/actions.ts";
+import { addLogin, changeEmail, changePassword, disconnectPinterest, removeLogin, saveSettings, syncPinterestBoards, testAlert } from "@/app/actions.ts";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -102,6 +102,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <h2 style={{ fontSize: 16 }}>Connections</h2>
         <span>WordPress: {process.env.WP_URL ?? "not set (WP_URL)"} · last synced {s.wp_last_sync ? fmt(s.wp_last_sync, s.tz) : "never"}</span>
         <span>Gemini: {process.env.GEMINI_API_KEY ? `key set · model ${process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite"}` : "no key (GEMINI_API_KEY)"}</span>
+        <span>Failure alerts: {process.env.RESEND_API_KEY ? `email to ${process.env.ALERT_EMAIL || people[0]?.email || "the first saved login"} when a pin fails after its retries or the publishing job fails` : "off (set RESEND_API_KEY, and optionally ALERT_EMAIL and ALERT_FROM)"}</span>
+        {process.env.RESEND_API_KEY ? <form action={testAlert}><Submit className="btn sm" pending="Sending…">Send a test alert</Submit></form> : null}
         <span className="small muted">These come from the server’s environment variables.</span>
       </section>
     </>
