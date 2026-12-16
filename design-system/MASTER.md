@@ -4,24 +4,26 @@ Source of truth for every screen. Tokens live in [`tokens.css`](tokens.css) (pri
 
 ## Idea
 
-Boardcast Studio is a work tool full of pictures: pins are colourful 2:3 images. The look is a **pinboard**: white rounded cards on a pale grey ground, grey filled controls, pill buttons, masonry grids of article photos. Raspberry (`#b8336a`) is the one main action (Create pins, Save, Add to schedule) and the selected state (active nav, chosen photo, current step). It is our own brand colour, never Pinterest's red or logo.
+Boardcast Studio is a work tool full of pictures: pins are colourful 2:3 images. The look is an **accent ladder**: white cards with a 1px edge on a ground tinted one step toward raspberry (`#fbf8f9`), white bordered inputs, pill buttons. Full raspberry (`#b8336a`) only on small marks: the one filled button style (Create pins, Save, Add to schedule), the active nav icon, counts and the scheduled figure. Its pale tints carry the areas: active nav row, the auto-draft note, scheduled tags, open calendar days. It is our own brand colour, never Pinterest's red or logo.
 
 Signature elements: **the pin as the unit of everything** (real 2:3 renders in lists, calendar and editor) and **the four steps to publication** (`components/Steps.tsx`): Add an article → Pick photos and words → Choose boards and times → Confirm and schedule.
 
 ## Style
 
-- Radii: cards 24px, inner boxes 18px, controls 14px, buttons and chips fully round.
-- Cards: white with a 1px `--border`; no shadows at rest. Controls are filled (`--raised`), bordered only on hover and focus.
-- Small uppercase labels (11px, tracked) name fields, KPI cards and panels; headings are bold sentence case.
+- Radii: cards 16px, inner boxes 12px, controls 10px, buttons and chips fully round.
+- Cards: white with a 1px `--border`; no shadows at rest (only dialogs, menus and the text bar float). Inputs are white with a 1px `--control` border. Secondary buttons are white with a 1px border; tabs are a segmented grey track with a white active pill.
+- KPIs sit in one card split by hairlines: grey label, 24px figure, grey caption. No icons on KPIs. Colour on the figure only when it means something (scheduled in raspberry, failed in red when above zero).
+- Labels are 12px sentence case grey; field labels 14px/500 in ink. No uppercase tracked labels.
+- Shell is an open plane: sidebar and top bar on the page ground, divided by hairlines, no blur.
 - Status is always word + dot + tint (`.tag`), never colour alone.
 
 ## Type
 
-DM Sans 400–700. 28 page title · 18 section · 28 KPI · 15 body · 13 small · 11 label.
+DM Sans 400–700, tabular figures throughout. 24 page title · 16 section · 24 KPI · 14 body · 12 small and labels.
 
 ## Shell
 
-Sidebar (248px, white): logo, the **Create pins** button, nav in two groups (Publish: Today, Posts and pins with a count of pins to review, Calendar, History; Set up: Boards, Templates, Settings). Top bar: pill search, timezone chip, Pinterest account chip with a green or red dot, log out. Phone: the sidebar becomes a top strip with a scrolling nav.
+Sidebar (240px, on the ground, 32px rows on a 34px pitch): logo, the **Create pins** button, nav in two groups (Publish: Today, Posts and pins with a count of pins to review, Calendar, History; Set up: Boards, Templates, Settings). Top bar: pill search, timezone chip, Pinterest account chip with a green or red dot, log out. Phone: the sidebar becomes a top strip with a scrolling nav.
 
 ## Pin status — each has its own mark
 

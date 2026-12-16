@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Submit } from "@/components/Submit.tsx";
 import { Flash } from "@/components/Flash.tsx";
-import { Icon, type IconName } from "@/components/Icon.tsx";
+import { Icon } from "@/components/Icon.tsx";
 import { pinImagePath } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
@@ -45,11 +45,11 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   for (const d of drafts) byPost.set(d.posts.id, { title: d.posts.title, pins: [...(byPost.get(d.posts.id)?.pins ?? []), d] });
   const newest = (latest.data?.[0] ?? null) as { id: string; title: string; image_url: string | null; published_at: string | null; pins: { id: string }[] } | null;
 
-  const kpis: [string, number, string, string, IconName, string][] = [
-    ["Scheduled", week.count ?? 0, `next 7 days · aim ${s.daily_cap * 7}`, "/calendar", "calendar", "scheduled"],
-    ["To review", drafts.length, `pins from ${byPost.size} ${byPost.size === 1 ? "article" : "articles"}`, "/posts?filter=review", "posts", "draft"],
-    ["Published", publishedWeek.count ?? 0, "last 7 days", "/history?f=published", "check", "published"],
-    ["Failed", failedCount.count ?? fails.length, fails.length ? "need you" : "all good", "/history?f=failed", "alert", fails.length ? "failed" : ""],
+  const kpis: [string, number, string, string, string][] = [
+    ["Scheduled", week.count ?? 0, `next 7 days · aim ${s.daily_cap * 7}`, "/calendar", "scheduled"],
+    ["To review", drafts.length, `pins from ${byPost.size} ${byPost.size === 1 ? "article" : "articles"}`, "/posts?filter=review", "draft"],
+    ["Published", publishedWeek.count ?? 0, "last 7 days", "/history?f=published", "published"],
+    ["Failed", failedCount.count ?? fails.length, fails.length ? "need you" : "all good", "/history?f=failed", fails.length ? "failed" : ""],
   ];
 
   return (
@@ -85,12 +85,11 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
       ) : null}
 
       <section className="kpis" aria-label="At a glance">
-        {kpis.map(([label, v, note, href, icon, cls]) => (
+        {kpis.map(([label, v, note, href, cls]) => (
           <Link key={label} href={href} className={`kpi ${cls}`}>
             <span className="label">{label}</span>
             <span className="v">{v}</span>
             <span className="n">{note}</span>
-            <span className="mark"><Icon name={icon} size={16} /></span>
           </Link>
         ))}
       </section>
