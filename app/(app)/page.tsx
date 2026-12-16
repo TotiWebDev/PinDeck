@@ -92,7 +92,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
           <section className="card pad" aria-labelledby="review-h">
             <div className="card-head" style={{ marginBottom: 12 }}>
               <h2 id="review-h">Waiting for your review</h2>
-              {byPost.size ? <Link className="btn sm ghost" href="/posts?filter=review">See all<Icon name="right" size={16} /></Link> : null}
+              {byPost.size ? <span className="row" style={{ gap: 6 }}><Link className="btn sm primary" href="/review">Review one by one</Link><Link className="btn sm ghost" href="/posts?filter=review">See all<Icon name="right" size={16} /></Link></span> : null}
             </div>
             {byPost.size ? (
               <div className="list">

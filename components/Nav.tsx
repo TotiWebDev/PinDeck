@@ -11,7 +11,7 @@ const GROUPS: [string, [string, string, IconName][]][] = [
 /** `review`: drafted pins not yet scheduled, shown as a count on Posts. */
 export function Nav({ review }: { review: number }) {
   const path = usePathname();
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/posts" && path.startsWith("/studio")));
+  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/posts" && (path.startsWith("/studio") || path.startsWith("/review"))));
   return (
     <nav className="nav" aria-label="Main">
       {GROUPS.map(([name, links]) => (

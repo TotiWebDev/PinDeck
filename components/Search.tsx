@@ -5,7 +5,7 @@ import { search, type Hit } from "@/app/actions.ts";
 import { Icon } from "@/components/Icon.tsx";
 
 const PAGES: Hit[] = [
-  ["Today", "/"], ["Posts and pins", "/posts"], ["Pins to review", "/posts?filter=review"], ["Create pins", "/create"], ["Calendar", "/calendar"],
+  ["Today", "/"], ["Posts and pins", "/posts"], ["Pins to review", "/posts?filter=review"], ["Review pins one by one", "/review"], ["Fill the calendar", "/calendar/fill"], ["Create pins", "/create"], ["Calendar", "/calendar"],
   ["Calendar, week view", "/calendar?view=week"], ["History", "/history"], ["Failed pins", "/history?f=failed"], ["Boards", "/boards"], ["Templates", "/templates"], ["Settings", "/settings"],
 ].map(([label, href]) => ({ kind: "Page" as const, label, sub: "Go to", href }));
 

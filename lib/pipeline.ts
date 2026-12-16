@@ -1,5 +1,5 @@
 import { db, getSettings, must, type Board, type Pin, type Post, type Schedule, type Template } from "./db.ts";
-import { plan } from "./distribute.ts";
+import { plan, type Busy, type Placement } from "./distribute.ts";
 import { writeCopy } from "./gemini.ts";
 import { createPin } from "./pinterest.ts";
 import { pinImageUrl, pinLink } from "./pinimage.ts";
@@ -94,11 +94,12 @@ function rankBoards(post: Post, boards: Board[], chosen?: string[]): Board[] {
   return [...boards].sort((a, b) => score(b) - score(a));
 }
 
-export async function schedulePins(pinIds: string[], mode: "auto" | "at" | "now", at?: Date, chosenBoards?: string[]) {
+/** Where pins of one post would go, given everything already booked plus `extra` (placements not saved yet). Saves nothing. */
+async function placePins(pinIds: string[], mode: "auto" | "at" | "now", at?: Date, chosenBoards?: string[], extra: Busy[] = []) {
   const s = await getSettings();
   // A pin may be scheduled again (long-term repinning); plan() keeps repeats minGapDays / boardRepeatDays apart
   const pins = must(await db.from("pins").select("id, post_id").in("id", pinIds)) as { id: string; post_id: string }[];
-  if (!pins.length) return { placed: 0, unplaced: 0, boardsFull: false, boards: 0 };
+  if (!pins.length) return null;
   const post = must(await db.from("posts").select("*").eq("id", pins[0].post_id).single()) as Post;
   const boards = rankBoards(post, await activeBoards(), chosenBoards);
   const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
@@ -107,7 +108,7 @@ export async function schedulePins(pinIds: string[], mode: "auto" | "at" | "now"
   const ever = must(await db.from("schedules").select("board_id, publish_at, pins!inner(post_id)").eq("pins.post_id", post.id).neq("status", "failed"));
   const existing = [...rows, ...ever].map((r) => ({
     boardId: r.board_id as string, postId: (r.pins as unknown as { post_id: string }).post_id, at: new Date(r.publish_at as string),
-  }));
+  })).concat(extra);
 
   const placements = plan({
     pins: pins.map((p) => ({ id: p.id, postId: p.post_id })),
@@ -115,12 +116,41 @@ export async function schedulePins(pinIds: string[], mode: "auto" | "at" | "now"
     existing, tz: s.tz, slots: s.slots, dailyCap: s.daily_cap, minGapDays: s.min_gap_days, boardRepeatDays: s.board_repeat_days,
     from: new Date(), firstAt: mode === "now" ? new Date() : mode === "at" ? at : undefined,
   });
+  return { s, post, pins, boards, existing, placements };
+}
+
+export async function schedulePins(pinIds: string[], mode: "auto" | "at" | "now", at?: Date, chosenBoards?: string[]) {
+  const r = await placePins(pinIds, mode, at, chosenBoards);
+  if (!r) return { placed: 0, unplaced: 0, boardsFull: false, boards: 0 };
+  const { s, post, pins, boards, existing, placements } = r;
   if (placements.length) {
     must(await db.from("schedules").insert(placements.map((p) => ({ pin_id: p.pinId, board_id: p.boardId, publish_at: p.at.toISOString() }))));
   }
   // Why pins were left out: every board already has this article, or no free slot within a year
   const used = new Set([...existing.filter((e) => e.postId === post.id).map((e) => e.boardId), ...placements.map((p) => p.boardId)]);
   return { placed: placements.length, unplaced: pins.length - placements.length, boardsFull: !s.board_repeat_days && boards.every((b) => used.has(b.id)), boards: boards.length };
+}
+
+/** "Fill the calendar": the next free slots for many pins of many posts, post by post in the order given, each seeing the ones before. Saves nothing. */
+export async function planFill(pinIds: string[]): Promise<(Placement & { postId: string })[]> {
+  const pins = must(await db.from("pins").select("id, post_id").in("id", pinIds)) as { id: string; post_id: string }[];
+  const order = new Map(pinIds.map((id, i) => [id, i]));
+  const byPost = new Map<string, string[]>();
+  for (const p of pins.sort((a, b) => order.get(a.id)! - order.get(b.id)!)) byPost.set(p.post_id, [...(byPost.get(p.post_id) ?? []), p.id]);
+  const out: (Placement & { postId: string })[] = [];
+  // shortcut: reads settings, boards and bookings again for every post (a few queries each); fine for the 100 pins the page offers
+  for (const [postId, ids] of byPost) {
+    const r = await placePins(ids, "auto", undefined, undefined, out.map((p) => ({ boardId: p.boardId, postId: p.postId, at: p.at })));
+    out.push(...(r?.placements ?? []).map((p) => ({ ...p, postId })));
+  }
+  return out;
+}
+
+/** Pins with no schedule still going out or already out (a failed one doesn't count), newest first. */
+export async function waitingPins() {
+  const rows = must(await db.from("pins").select("id, title, description, updated_at, post_id, posts(title, url), schedules(status)").order("created_at", { ascending: false })) as unknown as
+    { id: string; title: string; description: string; updated_at: string; post_id: string; posts: { title: string; url: string }; schedules: { status: string }[] }[];
+  return rows.filter((p) => !p.schedules.some((x) => x.status !== "failed"));
 }
 
 /** Publishes due pins. Claims each row first so two overlapping runs never post the same pin twice. */

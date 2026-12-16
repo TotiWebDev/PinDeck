@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { accounts, checkLogin, COOKIE, currentLogin, hashPassword, normUser, passwordOk, sessionToken, type Login } from "@/lib/auth.ts";
 import { db, getSettings, must, type Box } from "@/lib/db.ts";
 import { cleanBoxes } from "@/lib/boxes.ts";
-import { importPosts, importUrls, makePins, publishDue, regeneratePin, schedulePins } from "@/lib/pipeline.ts";
+import { importPosts, importUrls, makePins, planFill, publishDue, regeneratePin, schedulePins, waitingPins } from "@/lib/pipeline.ts";
 import { boardsSynced, createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 import { BUILT_IN } from "@/lib/styles.ts";
@@ -295,7 +295,7 @@ export async function addBrandColor(color: string): Promise<string[]> {
 export async function deletePin(form: FormData) {
   const base = `/studio/${str(form, "post_id", 64)}`, id = str(form, "pin_id", 64), keep = str(form, "keep", 64);
   // stay on the pin that was open, unless that is the one going away
-  await run(keep && keep !== id ? `${base}?pin=${keep}` : base, async () => {
+  await run(str(form, "back", 200) || (keep && keep !== id ? `${base}?pin=${keep}` : base), async () => {
     // deleting would silently cancel a schedule (or drop a published pin from History): unschedule first
     const live = must(await db.from("schedules").select("id").eq("pin_id", id).neq("status", "failed").limit(1));
     if (live.length) throw new Error("This pin is scheduled or published. Unschedule it first, then delete it.");
@@ -319,6 +319,19 @@ export async function schedule(form: FormData) {
       : r.boardsFull ? `this article already has a pin on ${r.boards === 1 ? "the only board" : `all ${r.boards} boards`} you can use, and repeats on a board are off. Set “Days before a board repeats an article” in Settings, add a board, or tick another one`
       : "no free slot in the next year under your daily limits and gaps";
     return `${r.placed} pins scheduled.${r.unplaced ? ` ${r.unplaced} could not be placed: ${why}.` : ""}`;
+  });
+}
+
+/** "Fill the calendar": schedules the ticked waiting pins into the next free slots (planned again now, so nothing collides). */
+export async function fillCalendar(form: FormData) {
+  await run("/calendar", async () => {
+    if (form.get("confirm_rights") !== "on" || form.get("confirm_link") !== "on") throw new Error("Confirm both checks before adding pins to the schedule.");
+    const picked = new Set(form.getAll("pin_ids").map(String));
+    const ids = (await waitingPins()).map((p) => p.id).filter((id) => picked.has(id)); // a pin scheduled meanwhile is left alone
+    if (!ids.length) throw new Error("Tick at least one pin.");
+    const placed = await planFill(ids);
+    if (placed.length) must(await db.from("schedules").insert(placed.map((p) => ({ pin_id: p.pinId, board_id: p.boardId, publish_at: p.at.toISOString() }))));
+    return `${placed.length} pins scheduled.${ids.length > placed.length ? ` ${ids.length - placed.length} could not be placed under your daily limits and gaps.` : ""}`;
   });
 }
 

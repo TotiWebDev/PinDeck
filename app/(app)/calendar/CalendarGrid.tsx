@@ -167,6 +167,10 @@ export function CalendarGrid({ view, header, days, drafts, draftCount, today, no
                   </button>
                 ))}
               </div>
+              <div className="row" style={{ gap: 6, marginTop: 12 }}>
+                <Link className="btn sm primary" href="/calendar/fill">Fill the calendar</Link>
+                <Link className="btn sm" href="/review">Review one by one</Link>
+              </div>
               <p className="small muted" style={{ marginTop: 10 }}>Drag a pin onto a day, or click it to pick a day.{draftCount > drafts.length ? <> Showing the newest {drafts.length}. <Link href="/posts?filter=review">See all</Link></> : null}</p>
             </>
           ) : <p className="muted">Every pin is scheduled. <Link href="/create">Create pins</Link> from an article.</p>}

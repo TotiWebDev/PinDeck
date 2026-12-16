@@ -6,6 +6,7 @@ import { ITEM_SEL, hm, toItem, type ItemRow } from "@/lib/pinitem.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { addDays, dayDiff, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { CalendarGrid, FilterSelect } from "./CalendarGrid.tsx";
+import { waitingPins } from "@/lib/pipeline.ts";
 
 type Sp = { view?: string; m?: string; w?: string; day?: string; board?: string; status?: string; edit?: string; error?: string; ok?: string };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -35,10 +36,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     .gte("publish_at", zonedToUtc(days[0], "00:00", s.tz).toISOString())
     .lt("publish_at", zonedToUtc(addDays(days[days.length - 1], 1), "00:00", s.tz).toISOString())
     .order("publish_at")) as unknown as ItemRow[];
-  // Waiting = drafted, with no schedule that is still going out or already out (a failed one doesn't count)
-  const pinRows = must(await db.from("pins").select("id, title, updated_at, post_id, posts(title, url), schedules(status)").order("created_at", { ascending: false })) as unknown as
-    { id: string; title: string; updated_at: string; post_id: string; posts: { title: string; url: string }; schedules: { status: string }[] }[];
-  const waiting = pinRows.filter((p) => !p.schedules.some((x) => x.status !== "failed"));
+  const waiting = await waitingPins();
 
   // Counts and gaps use every pin (the daily aim is for the whole account); filters only change what is shown
   const byDay = new Map<string, ItemRow[]>();
