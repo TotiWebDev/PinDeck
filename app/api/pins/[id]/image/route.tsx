@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { db, type Box, type Pin, type Post, type Template } from "@/lib/db.ts";
-import { FALLBACK, FONTS, H, PinLayout, W, photoList } from "@/components/PinLayout.tsx";
+import { FALLBACK, FONTS, H, PinLayout, W, fontKey, photoList } from "@/components/PinLayout.tsx";
 
 export const runtime = "nodejs";
 
@@ -52,22 +52,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const photoFor = (b: Box) => loaded[wanted.indexOf(source(b) ?? "")];
   const host = new URL(post.url).hostname.replace(/^www\./, "");
 
-  // Only the fonts this layout uses are loaded. "Brand font" is the template's upload (DM Sans without one);
-  // older layouts that never pick it keep the earlier rule: the upload replaces Clean sans.
-  const used = new Set(boxes.filter((b) => b.kind !== "image" && b.kind !== "panel").map((b) => b.font ?? "sans"));
-  const sansIsBrand = !!brand && !used.has("brand");
+  // Only the fonts this layout uses are loaded. "Brand font" is the template's upload (Poppins without one);
+  // older layouts that never pick it keep the earlier rule: the upload replaces boxes that name no font.
+  const sansIsBrand = !!brand && !boxes.some((b) => b.font === "brand");
+  const drawn = sansIsBrand ? boxes.map((b) => b.font ? b : { ...b, font: "brand" as const }) : boxes;
+  const used = new Set(drawn.filter((b) => b.kind !== "image" && b.kind !== "panel").map(fontKey));
   const fonts: { name: string; data: ArrayBuffer | Buffer; weight: 400 | 700; style: "normal" | "italic" }[] = [];
   for (const key of used) {
-    const f = FONTS[key] ?? FONTS.sans;
+    const f = FONTS[key];
     for (const [w, file] of Object.entries(f.files)) {
-      fonts.push({ name: f.family, data: (key === "sans" && sansIsBrand) || key === "brand" ? brand ?? await fontFile(FONTS.sans.files[400]) : await fontFile(file), weight: Number(w) as 400 | 700, style: f.italic ? "italic" : "normal" });
+      fonts.push({ name: f.family, data: key === "brand" ? brand ?? await fontFile(FONTS.poppins.files[400]) : await fontFile(file), weight: Number(w) as 400 | 700, style: f.italic ? "italic" : "normal" });
     }
   }
 
   const text = (b: Box) => b.kind === "headline" ? pin.headline : b.kind === "subline" ? pin.subline : b.kind === "tagline" ? pin.tagline ?? "" : b.kind === "text" ? b.text ?? "" : host;
 
   return new ImageResponse(
-    <PinLayout boxes={boxes} photo={photoFor} text={text} background={background} />,
+    <PinLayout boxes={drawn} photo={photoFor} text={text} background={background} />,
     { width: W, height: H, fonts, headers: { "Cache-Control": "public, max-age=300, s-maxage=86400" } },
   );
 }

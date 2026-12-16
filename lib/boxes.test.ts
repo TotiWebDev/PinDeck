@@ -4,7 +4,7 @@ import { cleanBoxes } from "./boxes.ts";
 
 test("cleanBoxes keeps valid boxes and drops what could break the renderer", () => {
   const out = cleanBoxes([
-    { kind: "headline", x: 10, y: 20, w: 300, h: 100, size: 9999, color: "#c07f86", font: "soft", align: "center", upper: true },
+    { kind: "headline", x: 10, y: 20, w: 300, h: 100, size: 9999, color: "#c07f86", font: "poppins", align: "center", upper: true },
     { kind: "panel", x: 0, y: 0, w: 100, h: 100, fill: "rgba(255,255,255,0.7)", shadow: "16px 16px 0 #1f4d4a" },
     { kind: "panel", x: 0, y: 0, w: 100, h: 100, fill: "red;background:url(x)", shadow: "url(javascript:x)" },
     { kind: "image", x: 0, y: 0, w: 100, h: 100, src: "https://blog.com/a.webp" },
@@ -12,7 +12,7 @@ test("cleanBoxes keeps valid boxes and drops what could break the renderer", () 
     { kind: "script", x: 0, y: 0, w: 1, h: 1 }, { kind: "url", x: "a", y: 0, w: 1, h: 1 },
   ], ["https://blog.com/a.webp"]);
   assert.equal(out.length, 5);
-  assert.deepEqual(out[0], { kind: "headline", x: 10, y: 20, w: 300, h: 100, size: 400, color: "#c07f86", align: "center", font: "soft", upper: true });
+  assert.deepEqual(out[0], { kind: "headline", x: 10, y: 20, w: 300, h: 100, size: 400, color: "#c07f86", align: "center", font: "poppins", upper: true });
   assert.equal(out[1].fill, "rgba(255,255,255,0.7)");
   assert.equal(out[2].fill, undefined); assert.equal(out[2].shadow, undefined);
   assert.equal(out[3].src, "https://blog.com/a.webp"); assert.equal(out[4].src, undefined);

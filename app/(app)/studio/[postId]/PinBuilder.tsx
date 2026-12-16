@@ -1,34 +1,26 @@
 "use client";
-import "@fontsource/fraunces/800.css";
 import "@fontsource/permanent-marker/400.css";
-import "@fontsource/playfair-display/700-italic.css";
 import "@fontsource/chewy/400.css";
-import "@fontsource/kaushan-script/400.css";
 import "@fontsource/pacifico/400.css";
 import "@fontsource/montserrat/400.css";
 import "@fontsource/montserrat/700.css";
 import "@fontsource/poppins/400.css";
 import "@fontsource/poppins/700.css";
-import "@fontsource/cormorant-garamond/400.css";
-import "@fontsource/cormorant-garamond/700.css";
-import "@fontsource/lobster/400.css";
 import "@fontsource/caveat/400.css";
 import "@fontsource/caveat/700.css";
 import "@fontsource/quicksand/400.css";
 import "@fontsource/quicksand/700.css";
-import "@fontsource/bebas-neue/400.css";
-import "@fontsource/abril-fatface/400.css";
 import "@fontsource/archivo-black/400.css";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Box } from "@/lib/db.ts";
-import { FALLBACK, FONTS, H, PinLayout, W, fontOf, measureBox } from "@/components/PinLayout.tsx";
+import { FALLBACK, FONTS, H, PinLayout, W, fontKey, fontOf, measureBox } from "@/components/PinLayout.tsx";
 import { Icon } from "@/components/Icon.tsx";
 import { Submit } from "@/components/Submit.tsx";
 import { fitText } from "@/lib/fit.ts";
 import { snapMove, snapResize } from "@/lib/snap.ts";
 import { over, parse, ratio, type RGBA } from "@/lib/contrast.ts";
-import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, saveTemplate as saveTemplateForm, applyStyleToAll, deletePin, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
+import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, saveTemplate as saveTemplateForm, applyStyleToAll, deletePin, duplicate, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
 
 type Style = { id: string; name: string; boxes: Box[]; background_url: string | null; font_url?: string | null };
 type Other = { id: string; title: string; photos: string[] };
@@ -45,9 +37,9 @@ type Props = {
 
 const SWATCHES = ["#ffffff", "#111827", "#1f4d4a", "#3d8f95", "#c07f86", "#b8336a", "#f4f1ec", "#e8c26a"];
 const NAMES: Record<Box["kind"], string> = { image: "Photo", headline: "Headline", subline: "Subline", tagline: "Tagline", text: "Text", url: "Website", panel: "Shape" };
-const FONT_NAMES: Record<keyof typeof FONTS, string> = { sans: "Clean sans", soft: "Soft serif", marker: "Marker", serif: "Italic serif", bubble: "Bubbly", brush: "Brush script", script: "Round script",
-  montserrat: "Montserrat", poppins: "Poppins", cormorant: "Cormorant", lobster: "Lobster", caveat: "Caveat handwriting", quicksand: "Quicksand", bebas: "Bebas tall caps", abril: "Abril bold serif", archivo: "Archivo black", brand: "Brand font" };
-const GROUPS = ["Favourites", "Sans", "Serif", "Script", "Display", "Brand"] as const;
+const FONT_NAMES: Record<keyof typeof FONTS, string> = { marker: "Marker", bubble: "Bubbly", script: "Round script",
+  montserrat: "Montserrat", poppins: "Poppins", caveat: "Caveat handwriting", quicksand: "Quicksand", archivo: "Archivo black", brand: "Brand font" };
+const GROUPS = ["Favourites", "Sans", "Script", "Display", "Brand"] as const;
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 const OFFSET = /^\s*-?[\d.]+px\s+-?[\d.]+px\s+0(px)?\s+/;
 const SNAP = 10;
@@ -294,6 +286,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   const del = (e: React.MouseEvent, current: boolean) => {
     if (!confirm(dirty && !current ? "Delete that pin? Your unsaved changes to this pin are lost." : "Delete this pin? This can’t be undone.")) e.preventDefault();
   };
+  const [dupping, setDupping] = useState<string | null>(null); // Gemini writes the copy's words: a few seconds
+  useEffect(() => setDupping(null), [p.pins]); // the server's answer (new pin or error) brings a fresh pin list
   const leave = (e: React.MouseEvent) => { if (dirty && !confirm("Leave without saving? Your changes to this pin are lost.")) e.preventDefault(); };
 
   const words = (t: Box) => t.kind === "text" ? t.text ?? "" : t.kind === "headline" || t.kind === "subline" || t.kind === "tagline" ? text[t.kind] : p.host;
@@ -343,6 +337,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
 
   return (<>
     {p.tpl ? null : <form id="delpin" action={deletePin} hidden><input type="hidden" name="post_id" value={p.post.id} /><input type="hidden" name="keep" value={p.pin.id} /></form>}
+    {p.tpl ? null : <form id="duppin" action={duplicate} hidden><input type="hidden" name="post_id" value={p.post.id} /></form>}
     <form action={p.tpl ? saveTemplateForm : savePin} className={`pinstudio${p.tpl ? " tplmode" : ""}`}>
       {brandUrl ? <style>{`@font-face{font-family:"Brand font";src:url(${JSON.stringify(brandUrl)})}`}</style> : null}
       <input type="hidden" name="pin_id" value={p.pin.id} />
@@ -385,6 +380,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
             <img src={x.src} alt={`Pin ${i + 1}`} />
             <span><strong>Pin {i + 1}</strong><br />{x.status}</span>
           </Link>
+          <button type="submit" form="duppin" name="pin_id" value={x.id} className="rail-del rail-dup" aria-label={`Duplicate pin ${i + 1}`} title="Duplicate with new words"
+            disabled={dupping !== null} aria-busy={dupping === x.id} onClick={(e) => { leave(e); if (!e.defaultPrevented) setDupping(x.id); }}>{dupping === x.id ? "…" : <Icon name="copy" size={14} />}</button>
           {x.status === "Draft" ? <button type="submit" form="delpin" name="pin_id" value={x.id} className="rail-del" aria-label={`Delete pin ${i + 1}`} title="Delete this pin"
             onClick={(e) => del(e, x.id === p.pin.id)}><Icon name="trash" size={14} /></button> : null}
           </div>); };
@@ -405,7 +402,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
       <main className="studio-canvas">
         <div className="textbar-slot">{isText(b) && p.editable ? (
           <div className="textbar" role="toolbar" aria-label={`${label(boxes, sel!)} text`}>
-            <select value={b!.font ?? "sans"} onChange={(e) => change({ font: e.target.value as Box["font"] })} aria-label="Font" style={{ fontFamily: fontOf(b!).family }}>
+            <select value={fontKey(b!)} onChange={(e) => change({ font: e.target.value as Box["font"] })} aria-label="Font" style={{ fontFamily: fontOf(b!).family }}>
               {GROUPS.map((g) => {
                 const keys = (Object.keys(FONTS) as (keyof typeof FONTS)[]).filter((f) => FONTS[f].group === g && (f !== "brand" || brandUrl || b!.font === "brand"));
                 return keys.length ? <optgroup key={g} label={g === "Brand" ? "Your template" : g}>
@@ -422,7 +419,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={a === "left" ? "M4 6h16M4 12h10M4 18h14" : a === "center" ? "M4 6h16M7 12h10M5 18h14" : "M4 6h16M10 12h10M6 18h14"} /></svg>
               </button>
             ))}
-            {(b!.font ?? "sans") === "sans" ? <button type="button" aria-pressed={b!.weight === 700} onClick={() => change({ weight: b!.weight === 700 ? 400 : 700 })}><strong>B</strong></button> : null}
+            {700 in fontOf(b!).files && 400 in fontOf(b!).files ? <button type="button" aria-pressed={b!.weight === 700} onClick={() => change({ weight: b!.weight === 700 ? 400 : 700 })}><strong>B</strong></button> : null}
             <button type="button" aria-pressed={!!b!.upper} onClick={() => change({ upper: !b!.upper })} aria-label="Capitals">AA</button>
           </div>
         ) : null}</div>

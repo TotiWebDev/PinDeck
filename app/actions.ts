@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { accounts, checkLogin, COOKIE, currentLogin, hashPassword, normUser, passwordOk, sessionToken, type Login } from "@/lib/auth.ts";
 import { db, getSettings, must, type Box } from "@/lib/db.ts";
 import { cleanBoxes } from "@/lib/boxes.ts";
-import { importPosts, importUrls, makePins, planFill, publishDue, regeneratePin, schedulePins, waitingPins } from "@/lib/pipeline.ts";
+import { importPosts, importUrls, makePins, planFill, publishDue, regeneratePin, duplicatePin, schedulePins, waitingPins } from "@/lib/pipeline.ts";
 import { boardsSynced, createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 import { BUILT_IN } from "@/lib/styles.ts";
@@ -30,12 +30,13 @@ async function setSession(l: Login) {
 }
 
 /** Runs a mutation and comes back to `back` with ?ok= or ?error=, so failures show on the page instead of an error screen. */
-async function run(back: string, fn: () => Promise<string | void>) {
+async function run(back: string | (() => string), fn: () => Promise<string | void>) {
   await guard();
   let msg: string, key = "ok";
   try { msg = (await fn()) ?? "Saved."; } catch (e) { key = "error"; msg = e instanceof Error ? e.message : String(e); }
   revalidatePath("/", "layout");
-  redirect(`${back}${back.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(msg)}`);
+  const to = typeof back === "string" ? back : back(); // a function when the page depends on what fn made
+  redirect(`${to}${to.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(msg)}`);
 }
 
 export async function login(form: FormData) {
@@ -185,6 +186,12 @@ export async function addVariation(form: FormData) {
 
 export async function regenerate(form: FormData) {
   await run(`/studio/${str(form, "post_id", 64)}?pin=${str(form, "pin_id", 64)}`, async () => { await regeneratePin(str(form, "pin_id", 64)); return "New copy written."; });
+}
+
+export async function duplicate(form: FormData) {
+  const postId = str(form, "post_id", 64);
+  let pinId = str(form, "pin_id", 64);
+  await run(() => `/studio/${postId}?pin=${pinId}`, async () => { pinId = await duplicatePin(pinId); return "Pin duplicated with new words."; });
 }
 
 export async function savePin(form: FormData) {
