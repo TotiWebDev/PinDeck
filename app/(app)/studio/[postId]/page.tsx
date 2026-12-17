@@ -23,16 +23,14 @@ export default async function Studio({ params, searchParams }: { params: Promise
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(postId)) notFound(); // the queries below would fail on a malformed id instead of finding nothing
   // One round of queries in parallel (each sequential await is a trip to the database); the photo picker's lists come along
-  const [s, { data: post }, pins, templates, boards, scheds, others, used] = await Promise.all([
+  const [s, { data: post }, pins, templates, boards, scheds, used] = await Promise.all([
     getSettings(),
     db.from("posts").select("*").eq("id", postId).maybeSingle<Post>(),
     db.from("pins").select("*").eq("post_id", postId).order("created_at").then((r) => must(r) as Pin[]),
     db.from("templates").select("*").order("created_at").then((r) => must(r) as Template[]),
     db.from("boards").select("*").eq("active", true).order("name").then((r) => must(r) as Board[]),
     db.from("schedules").select("id, pin_id, publish_at, status, boards(name), pins!inner(post_id)").eq("pins.post_id", postId).order("publish_at").then((r) => must(r) as unknown as S[]),
-    // Photos from the other articles (newest first) and every photo already on a pin, for the photo picker
-    db.from("posts").select("id, title, images, image_url").neq("id", postId).order("published_at", { ascending: false }).limit(200)
-      .then((r) => (must(r) as Pick<Post, "id" | "title" | "images" | "image_url">[]).map((p) => ({ id: p.id, title: p.title, photos: [...new Set([p.image_url, ...(p.images ?? [])].filter((x): x is string => !!x))] })).filter((p) => p.photos.length)),
+    // Every photo already on a pin, for the photo picker's "Used" marks (other articles' photos load when that tab opens)
     db.from("pins").select("id, image_url, boxes")
       .then((r) => (must(r) as Pick<Pin, "id" | "image_url" | "boxes">[]).flatMap((p) => [p.image_url, ...(p.boxes ?? []).map((b) => b.src)].filter((x): x is string => !!x).map((u): [string, string] => [u, p.id]))),
   ]);
@@ -127,7 +125,7 @@ export default async function Studio({ params, searchParams }: { params: Promise
         pins={pins.map((p) => ({ id: p.id, src: pinImagePath(p), status: status(p), href: `${base}?pin=${p.id}` }))}
         scheduleHref={`${base}?step=schedule`} drafts={pins.filter((p) => !live.has(p.id)).length}
         styles={templates.map((t) => ({ id: t.id, name: t.name, boxes: t.boxes, background_url: t.background_url, font_url: t.font_url }))}
-        others={others} used={used} brand={s.brand_colors ?? []}
+        used={used} brand={s.brand_colors ?? []}
       />
     </>
   );

@@ -27,7 +27,8 @@ const schema = {
 };
 
 /** One call per post (not per pin) to stay inside the free tier's daily request limit. */
-export async function writeCopy(post: Post, boards: Board[], count: number, voice: string): Promise<CopyResult> {
+/** `hint`: the author's own steer for a rewrite ("more playful"), from Studio. */
+export async function writeCopy(post: Post, boards: Board[], count: number, voice: string, hint = ""): Promise<CopyResult> {
   const prompt = `You write Pinterest pins for a travel blog post. Voice: ${voice}
 Write ${count} different pin variations for the post below. Each variation must use a different angle
 (e.g. itinerary, tips, list, question) so they work as fresh pins on different boards.
@@ -41,7 +42,7 @@ Descriptions (Pinterest search reads them, so they carry the SEO):
 - End with a new line of 3-5 relevant hashtags, specific to general (e.g. #Phuket #ThailandTravel #TravelTips). These are required.
 - Never use: hidden gem, must-visit, bucket list, breathtaking, magical, mesmerizing, unlock, delve, dive into, seamless, ultimate, in the heart of, explorers, visitors, travellers.
 - Titles and on-image text: no emojis, no hashtags.
-
+${hint ? `\nThe authors asked for this rewrite: "${hint}". Follow it, within the rules above (still never invent anything).\n` : ""}
 Then pick up to ${count} boards from the list that fit the post best.
 
 Boards (id: name — description):

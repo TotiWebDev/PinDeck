@@ -81,17 +81,17 @@ export async function importUrls(urls: string[]) {
 }
 
 /** Fresh words for one pin from Gemini: headline, subline, tagline, title, description, alt text. */
-async function freshCopy(pinId: string) {
+async function freshCopy(pinId: string, hint = "") {
   const s = await getSettings();
   const pin = must(await db.from("pins").select("*, posts(*)").eq("id", pinId).single());
-  const copy = await writeCopy(pin.posts as Post, await activeBoards(), 1, s.voice);
+  const copy = await writeCopy(pin.posts as Post, await activeBoards(), 1, s.voice, hint);
   if (!copy.pins[0]) throw new Error("Gemini returned no copy. Try again.");
   return { pin: pin as Pin, words: copy.pins[0] };
 }
 
-/** Rewrites the copy of one pin in place (Studio "Regenerate"). */
-export async function regeneratePin(pinId: string) {
-  const { words } = await freshCopy(pinId);
+/** Rewrites the copy of one pin in place (Studio "Rewrite"), optionally steered by the author's `hint`. */
+export async function regeneratePin(pinId: string, hint = "") {
+  const { words } = await freshCopy(pinId, hint);
   must(await db.from("pins").update({ ...words, updated_at: new Date().toISOString() }).eq("id", pinId));
 }
 

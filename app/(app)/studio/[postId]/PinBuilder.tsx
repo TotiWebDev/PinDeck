@@ -10,7 +10,7 @@ import { Submit } from "@/components/Submit.tsx";
 import { fitText } from "@/lib/fit.ts";
 import { snapMove, snapResize } from "@/lib/snap.ts";
 import { over, parse, ratio, type RGBA } from "@/lib/contrast.ts";
-import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, saveTemplate as saveTemplateForm, applyStyleToAll, deletePin, duplicate, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
+import { addBrandColor, addVariation, altFromPhoto, saveAsTemplate, saveTemplate as saveTemplateForm, applyStyleToAll, deletePin, duplicate, otherPhotos, regenerate, regenerateAll, savePin } from "@/app/actions.ts";
 
 type Style = { id: string; name: string; boxes: Box[]; background_url: string | null; font_url?: string | null };
 type Other = { id: string; title: string; photos: string[] };
@@ -18,7 +18,7 @@ type Tpl = { id: string; name: string; active: boolean; background_url: string |
 type Props = {
   tpl?: Tpl; // set: editing a template (Templates page) instead of a pin
   editable: boolean; host: string; styles: Style[]; styleId: string; boxes: Box[];
-  photos: string[]; others: Other[]; used: string[]; brand: string[]; headline: string; subline: string; tagline: string;
+  photos: string[]; others: Other[] | null; used: string[]; brand: string[]; headline: string; subline: string; tagline: string; // others: null until the Other articles tab first opens
   post: { id: string; title: string; url: string };
   pin: { id: string; title: string; description: string; alt_text: string };
   pins: { id: string; src: string; status: string; href: string }[];
@@ -82,10 +82,14 @@ function useAverages(srcs: string[]) {
 type Each = Pick<Props, "editable" | "styleId" | "boxes" | "photos" | "headline" | "subline" | "tagline" | "pin"> & { stamp: string };
 
 /** Holds every pin of the article, so switching pins happens here without asking the server for the page again. */
-export function PinBuilder({ each, start, used, ...shared }: Omit<Props, keyof Each | "used"> & { each: Each[]; start: string; used: [string, string][] }) {
+export function PinBuilder({ each, start, used, ...shared }: Omit<Props, keyof Each | "used" | "others"> & { each: Each[]; start: string; used: [string, string][] }) {
   const [id, setId] = useState(start);
   const [brand, setBrand] = useState(shared.brand); // these outlive the editor, so what one pin saves is there on the next
   const [styles, setStyles] = useState(shared.styles);
+  // Other articles' photos: fetched once, the first time any pin opens that tab, and kept while switching pins
+  const [others, setOthers] = useState<Other[] | null>(null);
+  const [othersError, setOthersError] = useState(false);
+  const loadOthers = () => { setOthersError(false); otherPhotos(shared.post.id).then(setOthers, () => setOthersError(true)); };
   // What Save stored, per pin: Save no longer reloads the page, so switching pins must not bring back the older server copy.
   // Dropped once the server's copy is newer (Rewrite, Apply to all… come back with a new stamp).
   const [saved, setSaved] = useState<Record<string, { base: string; v: Partial<Each>; at: string }>>({});
@@ -100,7 +104,7 @@ export function PinBuilder({ each, start, used, ...shared }: Omit<Props, keyof E
   };
   // A photo counts as used when it is on any pin but this one
   const mine = used.filter(([, pin]) => pin !== cur.pin.id).map(([u]) => u);
-  return <Editor key={server.pin.id + server.stamp} {...shared} {...cur} pins={pins} used={mine} onSwitch={switchTo} onSaved={onSaved} brand={brand} onBrand={setBrand} styles={styles} onStyles={setStyles} />;
+  return <Editor key={server.pin.id + server.stamp} {...shared} {...cur} pins={pins} used={mine} onSwitch={switchTo} onSaved={onSaved} others={others} onOthers={others || othersError ? undefined : loadOthers} othersError={othersError} onRetryOthers={loadOthers} brand={brand} onBrand={setBrand} styles={styles} onStyles={setStyles} />;
 }
 
 /** Templates page: the same editor on a template, previewed with a sample article's photos and words. */
@@ -113,7 +117,8 @@ export function TemplateEditor({ tpl, boxes, photos, host, url, brand: start }: 
   );
 }
 
-function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string[]) => void; onStyles: (s: Style[]) => void; onSaved?: (v: Partial<Each>, at: string) => void }) {
+function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string[]) => void; onStyles: (s: Style[]) => void; onSaved?: (v: Partial<Each>, at: string) => void;
+  onOthers?: () => void; othersError?: boolean; onRetryOthers?: () => void }) {
   const [boxes, setBoxes] = useState<Box[]>(p.boxes);
   const [styleId, setStyleId] = useState(p.styleId);
   const [sel, setSel] = useState<number | null>(null);
@@ -341,7 +346,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   const editText = typing !== null ? boxes[typing] : undefined;
   const fitted = editText ? fitText(words(editText) || " ", editText.w, editText.h, editText.size ?? 64, Math.min(editText.min ?? 28, editText.size ?? 64), measureBox(editText)).size : 0;
   const shadow = !b?.shadow ? "none" : OFFSET.test(b.shadow) ? "offset" : "soft";
-  const filtered = p.others.filter((o) => o.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const filtered = (p.others ?? []).filter((o) => o.title.toLowerCase().includes(query.trim().toLowerCase()));
 
   const thumb = (s: { boxes: Box[]; background_url: string | null }, w: number) => (
     <span className="tpl" style={{ width: w, height: w * 1.5 }}>
@@ -642,11 +647,16 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
             <p className="small muted">{b?.kind === "image" ? `Changing ${label(boxes, sel!)}.` : "Changes the first photo. Click a photo on the pin to choose another."}</p>
             <div className="seg" role="tablist" aria-label="Photo source">
               <button type="button" role="tab" aria-selected={source === "this"} onClick={() => setSource("this")}>This article · {p.photos.length}</button>
-              <button type="button" role="tab" aria-selected={source === "others"} onClick={() => setSource("others")}>Other articles</button>
+              <button type="button" role="tab" aria-selected={source === "others"} onClick={() => { setSource("others"); p.onOthers?.(); }}>Other articles</button>
               <button type="button" role="tab" aria-selected={source === "upload"} onClick={() => setSource("upload")}>Upload</button>
             </div>
             {source === "this" ? (p.photos.length ? photoGrid(p.photos) : <p className="small muted">No photos were found on this article. Pick one from another article or upload one.</p>) : null}
-            {source === "others" ? (
+            {source === "others" && !p.others ? (
+              p.othersError
+                ? <p className="small muted" role="alert">Couldn’t load the other articles’ photos. <button type="button" className="btn sm" onClick={p.onRetryOthers}>Try again</button></p>
+                : <p className="small muted" role="status">Loading photos from your other articles…</p>
+            ) : null}
+            {source === "others" && p.others ? (
               <>
                 <label className="searchbox"><Icon name="search" size={18} /><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search articles" aria-label="Search articles" /></label>
                 {filtered.slice(0, 25).map((o) => (
@@ -693,7 +703,10 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
               </button>
               {altPhoto?.startsWith("blob:") ? <span className="small muted">Save first to use an uploaded photo.</span> : null}
             </div>
-            <div className="row" style={{ gap: 6 }}>
+            <label className="lbl"><span className="lbl-head"><span>Rewrite with Gemini <span className="muted">optional: how to change it</span></span></span>
+              <input name="hint" maxLength={200} placeholder="e.g. more playful, mention the train ride, shorter title" />
+            </label>
+            <div className="row" style={{ gap: 6, marginTop: -6 }}>
               <Submit className="btn sm" formAction={regenerate} pending="Rewriting…" onClick={(e) => { if (dirty && !confirm("Rewrite this pin’s words? Unsaved changes are lost.")) e.preventDefault(); }}><Icon name="spark" size={16} />Rewrite this pin</Submit>
               <Submit className="btn sm" formAction={regenerateAll} pending="Rewriting all…" onClick={(e) => { if (!confirm("Rewrite the words of every unscheduled pin of this article?")) e.preventDefault(); }}>Rewrite all pins</Submit>
             </div>

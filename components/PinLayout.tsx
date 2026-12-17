@@ -46,8 +46,16 @@ export function measureBox(b: Box) {
   return measure((f.files as Record<number, string>)[f.weight], f.em, !!b.upper, b.spacing ?? (b.kind === "headline" ? -0.02 : 0));
 }
 
-export function PinLayout({ boxes, photo, text, background }: {
-  boxes: Box[]; photo: (b: Box) => string | undefined; text: (b: Box) => string; background?: string;
+/**
+ * A template with an uploaded font: boxes that pick "Brand font" use it; older layouts that never pick it
+ * use it for every text box that names no font. The server renderer and the browser previews share this rule.
+ */
+export const withBrandFont = (boxes: Box[], hasBrand: boolean) =>
+  hasBrand && !boxes.some((b) => b.font === "brand") ? boxes.map((b) => (b.font ? b : { ...b, font: "brand" as const })) : boxes;
+
+/** `brandFamily`: the CSS family the brand font is loaded under (browser previews give each template its own). */
+export function PinLayout({ boxes, photo, text, background, brandFamily }: {
+  boxes: Box[]; photo: (b: Box) => string | undefined; text: (b: Box) => string; background?: string; brandFamily?: string;
 }) {
   return (
     <div style={{ width: W, height: H, display: "flex", position: "relative", overflow: "hidden", background: "#ffffff" }}>
@@ -68,7 +76,7 @@ export function PinLayout({ boxes, photo, text, background }: {
         const { size } = fitText(t, b.w, b.h, b.size ?? 64, Math.min(b.min ?? 28, b.size ?? 64), measureBox(b));
         return (
           <div key={i} style={{
-            ...at, display: "flex", fontFamily: f.family, fontStyle: f.italic ? "italic" : "normal",
+            ...at, display: "flex", fontFamily: brandFamily && fontKey(b) === "brand" ? brandFamily : f.family, fontStyle: f.italic ? "italic" : "normal",
             alignItems: "center", justifyContent: b.align === "center" ? "center" : b.align === "right" ? "flex-end" : "flex-start",
             textAlign: b.align ?? "left", fontSize: size, lineHeight: 1.08, fontWeight: f.weight,
             color: b.color ?? "#111827", ...(b.stroke ? { WebkitTextStroke: `${b.stroke}px ${b.strokeColor ?? "#111827"}` } : {}), letterSpacing: b.spacing != null ? `${b.spacing}em` : b.kind === "headline" ? "-0.02em" : "0",

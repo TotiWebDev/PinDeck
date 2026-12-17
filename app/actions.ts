@@ -190,7 +190,7 @@ export async function addVariation(form: FormData) {
 }
 
 export async function regenerate(form: FormData) {
-  await run(`/studio/${str(form, "post_id", 64)}?pin=${str(form, "pin_id", 64)}`, async () => { await regeneratePin(str(form, "pin_id", 64)); return "New copy written."; });
+  await run(`/studio/${str(form, "post_id", 64)}?pin=${str(form, "pin_id", 64)}`, async () => { await regeneratePin(str(form, "pin_id", 64), str(form, "hint", 200).trim()); return "New copy written."; });
 }
 
 export async function duplicate(form: FormData) {
@@ -265,9 +265,17 @@ export async function regenerateAll(form: FormData) {
   const postId = str(form, "post_id", 64);
   await run(`/studio/${postId}?pin=${str(form, "pin_id", 64)}`, async () => {
     const ids = await draftPins(postId);
-    for (const id of ids) await regeneratePin(id);
+    const hint = str(form, "hint", 200).trim();
+    for (const id of ids) await regeneratePin(id, hint);
     return `New copy written for ${ids.length} ${ids.length === 1 ? "pin" : "pins"}.`;
   });
+}
+
+/** Studio photo picker, "Other articles" tab: the photos of the 200 newest other articles, loaded only when the tab opens. */
+export async function otherPhotos(postId: string): Promise<{ id: string; title: string; photos: string[] }[]> {
+  await guard();
+  const rows = must(await db.from("posts").select("id, title, images, image_url").neq("id", postId).order("published_at", { ascending: false }).limit(200)) as { id: string; title: string; images: string[] | null; image_url: string | null }[];
+  return rows.map((p) => ({ id: p.id, title: p.title, photos: [...new Set([p.image_url, ...(p.images ?? [])].filter((x): x is string => !!x))] })).filter((p) => p.photos.length);
 }
 
 const failed = (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }); // production hides thrown action errors, so return them

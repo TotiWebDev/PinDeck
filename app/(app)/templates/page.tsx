@@ -17,7 +17,6 @@ export default async function Templates({ searchParams }: { searchParams: Promis
   ]);
   const templates = must(tplRes) as Template[];
   const sample = (sampleRes.data as unknown as Sample[] | null)?.[0];
-  const stamp = Date.now(); // server previews change when a template is saved, so never reuse a cached one
   const photos = sample ? photoList(sample, { image_url: sample.posts.image_url, images: sample.posts.images ?? [] }) : [];
   const host = sample ? new URL(sample.posts.url).hostname.replace(/^www\./, "") : "";
   return (
@@ -34,9 +33,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
         {templates.map((t) => (
           <Link key={t.id} href={`/templates/${t.id}`} className="card tplcard">
             {!sample ? <span className="small muted noprev">Make pins for a post to see a preview</span>
-              // shortcut: a template with its own uploaded font is still drawn by the server (its font has no shared name in the browser), slow if there are many
-              : t.font_url ? <img src={`/api/pins/${sample.id}/image?t=${t.id}&r=${stamp}`} alt={`Preview of ${t.name}`} loading="lazy" />
-              : <PinThumb boxes={t.boxes} background={t.background_url} photos={photos} host={host} label={`Preview of ${t.name}`}
+              : <PinThumb boxes={t.boxes} background={t.background_url} font={t.font_url} fontId={t.id} photos={photos} host={host} label={`Preview of ${t.name}`}
                   text={{ headline: sample.headline, subline: sample.subline, tagline: sample.tagline ?? "" }} />}
             <span className="row between" style={{ gap: 8 }}><strong className="ellipsis">{t.name}</strong><span className={`tag ${t.active ? "published" : "draft"}`}>{t.active ? "In use" : "Off"}</span></span>
           </Link>
