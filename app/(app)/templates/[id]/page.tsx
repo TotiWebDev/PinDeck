@@ -6,10 +6,16 @@ import { db, getSettings, type Post, type Template } from "@/lib/db.ts";
 
 /** A template in the editor ("new" starts from the plain layout), previewed with the newest article that has photos. */
 export default async function EditTemplate({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; ok?: string }> }) {
-  const [{ id }, sp, s] = await Promise.all([params, searchParams, getSettings()]);
-  const t = id === "new" ? null : (await db.from("templates").select("*").eq("id", id).maybeSingle()).data as Template | null;
+  const { id } = await params;
+  // One round of queries in parallel: each sequential await is a trip to the database
+  const [sp, s, tRes, postRes] = await Promise.all([
+    searchParams, getSettings(),
+    id === "new" || !/^[0-9a-f-]{36}$/i.test(id) ? null : db.from("templates").select("*").eq("id", id).maybeSingle(),
+    db.from("posts").select("url, image_url, images").not("image_url", "is", null).order("published_at", { ascending: false }).limit(1),
+  ]);
+  const t = (tRes?.data ?? null) as Template | null;
   if (id !== "new" && !t) notFound();
-  const post = (await db.from("posts").select("url, image_url, images").not("image_url", "is", null).order("published_at", { ascending: false }).limit(1)).data?.[0] as Pick<Post, "url" | "image_url" | "images"> | undefined;
+  const post = postRes.data?.[0] as Pick<Post, "url" | "image_url" | "images"> | undefined;
   const photos = [...new Set([post?.image_url, ...(post?.images ?? [])].filter((x): x is string => !!x))];
   const url = post?.url ?? process.env.WP_URL ?? "https://example.com";
   return (

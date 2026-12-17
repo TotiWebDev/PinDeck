@@ -308,7 +308,7 @@ tbody tr:hover{background:var(--ground)}
 .tplgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:var(--gap)}
 .tplcard{padding:12px;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:var(--text);transition:transform .15s}
 .tplcard:hover{transform:translateY(-2px);color:var(--text)}
-.tplcard img,.tplcard .noprev{width:100%;aspect-ratio:2/3;border-radius:10px;object-fit:cover;background:var(--raised);display:grid;place-items:center;text-align:center;padding:0}
+.tplcard img,.tplcard .noprev,.tplcard .pinthumb{width:100%;aspect-ratio:2/3;border-radius:10px;object-fit:cover;background:var(--raised);display:grid;place-items:center;text-align:center;padding:0}
 @media (max-width:1100px){.pinstudio.tplmode{grid-template-columns:minmax(0,1fr) 320px}}
 .cal .day{cursor:pointer}
 .cal .d{color:inherit;text-decoration:none}
@@ -408,3 +408,4 @@ details>summary.btn{list-style:none;display:inline-flex;width:max-content}detail
 .addlink{display:flex;align-items:flex-end;gap:12px}
 .pager{display:flex;align-items:center;justify-content:space-between;gap:12px}
 @media (max-width:520px){.addlink{flex-direction:column;align-items:stretch}}
+.pinthumb{position:relative;overflow:hidden;display:block}

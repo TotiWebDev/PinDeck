@@ -1,16 +1,5 @@
 "use client";
-import "@fontsource/permanent-marker/400.css";
-import "@fontsource/chewy/400.css";
-import "@fontsource/pacifico/400.css";
-import "@fontsource/montserrat/400.css";
-import "@fontsource/montserrat/700.css";
-import "@fontsource/poppins/400.css";
-import "@fontsource/poppins/700.css";
-import "@fontsource/caveat/400.css";
-import "@fontsource/caveat/700.css";
-import "@fontsource/quicksand/400.css";
-import "@fontsource/quicksand/700.css";
-import "@fontsource/archivo-black/400.css";
+import "@/components/pinFonts.ts";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Box } from "@/lib/db.ts";
