@@ -165,8 +165,8 @@ export async function planFill(pinIds: string[]): Promise<(Placement & { postId:
 
 /** Pins with no schedule still going out or already out (a failed one doesn't count), newest first. */
 export async function waitingPins() {
-  const rows = must(await db.from("pins").select("id, title, description, updated_at, post_id, posts(title, url), schedules(status)").order("created_at", { ascending: false })) as unknown as
-    { id: string; title: string; description: string; updated_at: string; post_id: string; posts: { title: string; url: string }; schedules: { status: string }[] }[];
+  const rows = must(await db.from("pins").select("id, title, description, alt_text, updated_at, post_id, posts(title, url), schedules(status)").order("created_at", { ascending: false })) as unknown as
+    { id: string; title: string; description: string; alt_text: string; updated_at: string; post_id: string; posts: { title: string; url: string }; schedules: { status: string }[] }[];
   return rows.filter((p) => !p.schedules.some((x) => x.status !== "failed"));
 }
 

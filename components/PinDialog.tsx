@@ -40,6 +40,7 @@ export function PinDialog({ it, boards, back, today, onClose }: { it: Item; boar
           </dl>
           {it.error ? <p className="small" role="alert" style={{ color: "var(--negative)" }}>{it.error}</p> : null}
           {it.description ? <p className="small muted" style={{ whiteSpace: "pre-line" }}>{it.description}</p> : null}
+          {it.alt ? <p className="small muted"><strong>Alt text:</strong> {it.alt}</p> : null}
 
           {movable(it) ? (
             <form action={reschedule} className="stack" style={{ gap: 10 }}>
