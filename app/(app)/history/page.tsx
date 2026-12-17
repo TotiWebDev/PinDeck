@@ -23,11 +23,18 @@ export default async function History({ searchParams }: { searchParams: Promise<
   q = f === "top" ? q.not("outbound_clicks", "is", null).order("outbound_clicks", { ascending: false }).order("impressions", { ascending: false })
     : q.order("publish_at", { ascending: f === "upcoming" });
   const bulk = f === "upcoming" || f === "failed"; // tick rows and change them together
-  const rows = must(await q.limit(200)) as unknown as (Row & Fig)[];
-  // Every measured pin of the last 120 days (the ones the tick keeps fresh), for the totals and "what works"
-  const measured = await measuredPins();
-  // Pins already going out again are not offered as winners
-  const upcoming = new Set((must(await db.from("schedules").select("pin_id").eq("status", "scheduled")) as { pin_id: string }[]).map((r) => r.pin_id));
+  // One round of queries in parallel: each sequential await is a trip to the database
+  const [rowsRes, measured, upcomingRes, refused, boardsRes, totalRes] = await Promise.all([
+    q.limit(200),
+    measuredPins(), // every measured pin of the last 120 days (the ones the tick keeps fresh), for the totals and "what works"
+    db.from("schedules").select("pin_id").eq("status", "scheduled"), // pins already going out again are not offered as winners
+    // Pinterest's latest refusal of figures, and how many pins it applies to (empty until migration 0014 runs)
+    db.from("schedules").select("stats_error", { count: "exact" }).eq("status", "published").not("stats_error", "is", null).order("stats_at", { ascending: false }).limit(1),
+    db.from("boards").select("id, name").order("name"),
+    db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "published"),
+  ]);
+  const rows = must(rowsRes) as unknown as (Row & Fig)[];
+  const upcoming = new Set((must(upcomingRes) as { pin_id: string }[]).map((r) => r.pin_id));
   const best = winners(measured, upcoming);
   const t = totals(measured);
   const updated = measured.reduce((a, r) => (r.stats_at > a ? r.stats_at : a), "");
@@ -36,12 +43,10 @@ export default async function History({ searchParams }: { searchParams: Promise<
     ["Pin designs", groupBy(measured, (r) => r.pins?.templates?.name ?? "Own layout")],
     ["Time posted", byTime(measured, s.tz)],
   ];
-  // Pinterest's latest refusal of figures, and how many pins it applies to (empty until migration 0014 runs)
-  const refused = (await db.from("schedules").select("stats_error", { count: "exact" }).eq("status", "published").not("stats_error", "is", null).order("stats_at", { ascending: false }).limit(1));
   const refusal = refused.data?.[0]?.stats_error as string | undefined;
-  const boards = must(await db.from("boards").select("id, name").order("name")) as { id: string; name: string }[];
+  const boards = must(boardsRes) as { id: string; name: string }[];
   const today = localDate(new Date(), s.tz), back = f ? `/history?f=${f}` : "/history";
-  const total = (await db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "published")).count ?? 0;
+  const total = totalRes.count ?? 0;
 
   return (
     <>

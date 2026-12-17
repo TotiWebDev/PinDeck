@@ -21,15 +21,22 @@ export const maxDuration = 120;
 export default async function Studio({ params, searchParams }: { params: Promise<{ postId: string }>; searchParams: Promise<Sp> }) {
   const { postId } = await params;
   const sp = await searchParams;
-  const s = await getSettings();
-  const { data: post } = await db.from("posts").select("*").eq("id", postId).single<Post>();
-  if (!post) notFound();
-  const [pins, templates, boards] = await Promise.all([
+  if (!/^[0-9a-f-]{36}$/i.test(postId)) notFound(); // the queries below would fail on a malformed id instead of finding nothing
+  // One round of queries in parallel (each sequential await is a trip to the database); the photo picker's lists come along
+  const [s, { data: post }, pins, templates, boards, scheds, others, used] = await Promise.all([
+    getSettings(),
+    db.from("posts").select("*").eq("id", postId).maybeSingle<Post>(),
     db.from("pins").select("*").eq("post_id", postId).order("created_at").then((r) => must(r) as Pin[]),
     db.from("templates").select("*").order("created_at").then((r) => must(r) as Template[]),
     db.from("boards").select("*").eq("active", true).order("name").then((r) => must(r) as Board[]),
+    db.from("schedules").select("id, pin_id, publish_at, status, boards(name), pins!inner(post_id)").eq("pins.post_id", postId).order("publish_at").then((r) => must(r) as unknown as S[]),
+    // Photos from the other articles (newest first) and every photo already on a pin, for the photo picker
+    db.from("posts").select("id, title, images, image_url").neq("id", postId).order("published_at", { ascending: false }).limit(200)
+      .then((r) => (must(r) as Pick<Post, "id" | "title" | "images" | "image_url">[]).map((p) => ({ id: p.id, title: p.title, photos: [...new Set([p.image_url, ...(p.images ?? [])].filter((x): x is string => !!x))] })).filter((p) => p.photos.length)),
+    db.from("pins").select("id, image_url, boxes")
+      .then((r) => (must(r) as Pick<Pin, "id" | "image_url" | "boxes">[]).flatMap((p) => [p.image_url, ...(p.boxes ?? []).map((b) => b.src)].filter((x): x is string => !!x).map((u): [string, string] => [u, p.id]))),
   ]);
-  const scheds = pins.length ? must(await db.from("schedules").select("id, pin_id, publish_at, status, boards(name)").in("pin_id", pins.map((p) => p.id)).order("publish_at")) as unknown as S[] : [];
+  if (!post) notFound();
   const live = new Set(scheds.filter((x) => x.status !== "failed").map((x) => x.pin_id));
   const suggested = new Set([...boards.filter((b) => b.categories.some((c) => post.categories.includes(c))).map((b) => b.id), ...post.board_ids.slice(0, s.pins_per_post)]);
   const base = `/studio/${post.id}`;
@@ -99,13 +106,6 @@ export default async function Studio({ params, searchParams }: { params: Promise
     );
   }
 
-  // Photos from the other articles (newest first) and every photo already on a pin, for the photo picker
-  const [others, used] = await Promise.all([
-    db.from("posts").select("id, title, images, image_url").neq("id", post.id).order("published_at", { ascending: false }).limit(200)
-      .then((r) => (must(r) as Pick<Post, "id" | "title" | "images" | "image_url">[]).map((p) => ({ id: p.id, title: p.title, photos: [...new Set([p.image_url, ...(p.images ?? [])].filter((x): x is string => !!x))] })).filter((p) => p.photos.length)),
-    db.from("pins").select("id, image_url, boxes")
-      .then((r) => (must(r) as Pick<Pin, "id" | "image_url" | "boxes">[]).flatMap((p) => [p.image_url, ...(p.boxes ?? []).map((b) => b.src)].filter((x): x is string => !!x).map((u): [string, string] => [u, p.id]))),
-  ]);
   // A pin that is queued again shows its next time, not the old published one
   const status = (p: Pin) => scheds.filter((x) => x.pin_id === p.id && x.status !== "failed").sort((a, b) => Number(a.status === "published") - Number(b.status === "published")).map((x) => `${x.status === "published" ? "Published" : "Scheduled"} ${fmt(x.publish_at, s.tz)}`)[0] ?? "Draft";
 

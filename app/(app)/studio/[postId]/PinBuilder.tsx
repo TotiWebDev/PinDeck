@@ -14,6 +14,7 @@ import "@fontsource/archivo-black/400.css";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Box } from "@/lib/db.ts";
+import { pinImagePath } from "@/lib/pinimage.ts";
 import { FALLBACK, FONTS, H, PinLayout, W, fontKey, fontOf, measureBox } from "@/components/PinLayout.tsx";
 import { Icon } from "@/components/Icon.tsx";
 import { Submit } from "@/components/Submit.tsx";
@@ -96,14 +97,21 @@ export function PinBuilder({ each, start, used, ...shared }: Omit<Props, keyof E
   const [id, setId] = useState(start);
   const [brand, setBrand] = useState(shared.brand); // these outlive the editor, so what one pin saves is there on the next
   const [styles, setStyles] = useState(shared.styles);
-  const cur = each.find((x) => x.pin.id === id) ?? each[0];
+  // What Save stored, per pin: Save no longer reloads the page, so switching pins must not bring back the older server copy.
+  // Dropped once the server's copy is newer (Rewrite, Apply to all… come back with a new stamp).
+  const [saved, setSaved] = useState<Record<string, { base: string; v: Partial<Each>; at: string }>>({});
+  const fresh = (x: Each) => (saved[x.pin.id]?.base === x.stamp ? saved[x.pin.id] : undefined);
+  const server = each.find((x) => x.pin.id === id) ?? each[0];
+  const cur = { ...server, ...fresh(server)?.v };
+  const pins = shared.pins.map((x) => { const e = each.find((y) => y.pin.id === x.id); const f = e && fresh(e); return f ? { ...x, src: pinImagePath({ id: x.id, updated_at: f.at }) } : x; });
+  const onSaved = (v: Partial<Each>, at: string) => setSaved((m) => ({ ...m, [server.pin.id]: { base: server.stamp, v: { ...m[server.pin.id]?.v, ...v }, at } }));
   const switchTo = (next: string) => {
     setId(next);
     window.history.replaceState(null, "", shared.pins.find((x) => x.id === next)?.href); // keeps ?pin= right for reloads, no server request
   };
   // A photo counts as used when it is on any pin but this one
   const mine = used.filter(([, pin]) => pin !== cur.pin.id).map(([u]) => u);
-  return <Editor key={cur.pin.id + cur.stamp} {...shared} {...cur} used={mine} onSwitch={switchTo} brand={brand} onBrand={setBrand} styles={styles} onStyles={setStyles} />;
+  return <Editor key={server.pin.id + server.stamp} {...shared} {...cur} pins={pins} used={mine} onSwitch={switchTo} onSaved={onSaved} brand={brand} onBrand={setBrand} styles={styles} onStyles={setStyles} />;
 }
 
 /** Templates page: the same editor on a template, previewed with a sample article's photos and words. */
@@ -116,7 +124,7 @@ export function TemplateEditor({ tpl, boxes, photos, host, url, brand: start }: 
   );
 }
 
-function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string[]) => void; onStyles: (s: Style[]) => void }) {
+function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string[]) => void; onStyles: (s: Style[]) => void; onSaved?: (v: Partial<Each>, at: string) => void }) {
   const [boxes, setBoxes] = useState<Box[]>(p.boxes);
   const [styleId, setStyleId] = useState(p.styleId);
   const [sel, setSel] = useState<number | null>(null);
@@ -124,6 +132,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   const [meta, setMeta] = useState({ title: p.pin.title, description: p.pin.description, alt_text: p.pin.alt_text });
   const [dirty, setDirty] = useState(false);
   const [upload, setUpload] = useState<string>();
+  const [saveError, setSaveError] = useState<string>();
   const [guide, setGuide] = useState<{ x?: number; y?: number }>({});
   const [k, setK] = useState(0.4);
   const [tab, setTab] = useState<"design" | "photos" | "text">("design");
@@ -288,6 +297,17 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   };
   const [dupping, setDupping] = useState<string | null>(null); // Gemini writes the copy's words: a few seconds
   useEffect(() => setDupping(null), [p.pins]); // the server's answer (new pin or error) brings a fresh pin list
+  // Save stays on the page: the pin is written and the editor keeps its state, nothing is reloaded
+  const saveNow = async (fd: FormData) => {
+    setSaveError(undefined);
+    let r: Awaited<ReturnType<typeof savePin>>;
+    try { r = await savePin(fd); } catch { r = { error: "Couldn’t reach the server. Check your connection and press Save again." }; }
+    if (r.error || !r.stamp) { setSaveError(r.error ?? "Save failed. Press Save again."); return; }
+    const next = (r.boxes ?? boxes).map((b) => (b.src === "upload" ? { ...b, src: r.photo } : b));
+    const photos = r.photo ? [...p.photos, r.photo] : p.photos;
+    setBoxes(next); setUpload(undefined); setDirty(false);
+    p.onSaved?.({ boxes: next, photos, styleId, ...text, pin: { ...p.pin, ...meta } }, r.stamp);
+  };
   const leave = (e: React.MouseEvent) => { if (dirty && !confirm("Leave without saving? Your changes to this pin are lost.")) e.preventDefault(); };
 
   const words = (t: Box) => t.kind === "text" ? t.text ?? "" : t.kind === "headline" || t.kind === "subline" || t.kind === "tagline" ? text[t.kind] : p.host;
@@ -338,7 +358,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   return (<>
     {p.tpl ? null : <form id="delpin" action={deletePin} hidden><input type="hidden" name="post_id" value={p.post.id} /><input type="hidden" name="keep" value={p.pin.id} /></form>}
     {p.tpl ? null : <form id="duppin" action={duplicate} hidden><input type="hidden" name="post_id" value={p.post.id} /></form>}
-    <form action={p.tpl ? saveTemplateForm : savePin} className={`pinstudio${p.tpl ? " tplmode" : ""}`}>
+    <form action={p.tpl ? saveTemplateForm : saveNow} className={`pinstudio${p.tpl ? " tplmode" : ""}`}>
       {brandUrl ? <style>{`@font-face{font-family:"Brand font";src:url(${JSON.stringify(brandUrl)})}`}</style> : null}
       <input type="hidden" name="pin_id" value={p.pin.id} />
       <input type="hidden" name="post_id" value={p.post.id} />
@@ -362,7 +382,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
             <a className="small muted" href={p.post.url} target="_blank" rel="noreferrer">{p.host}</a>
           </div>
         )}
-        <span className={`save-state${dirty ? " dirty" : ""}`} role="status">{!p.editable ? "Scheduled: unschedule it to edit or delete" : dirty ? "Unsaved changes" : "All changes saved"}</span>
+        {saveError ? <span className="save-state dirty" role="alert">{saveError}</span>
+          : <span className={`save-state${dirty ? " dirty" : ""}`} role="status">{!p.editable ? "Scheduled: unschedule it to edit or delete" : dirty ? "Unsaved changes" : "All changes saved"}</span>}
         <button type="button" className="btn icon" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (Ctrl/⌘ Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" /></svg></button>
         <button type="button" className="btn icon" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" /></svg></button>
         <Submit className="btn dark" pending="Saving…" disabled={!p.editable || (!dirty && !!p.tpl?.id)}>{p.tpl && !p.tpl.id ? "Add template" : "Save"}</Submit>

@@ -21,7 +21,9 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const dayEnd = zonedToUtc(addDays(today, 1), "00:00", s.tz).toISOString();
   const weekEnd = zonedToUtc(addDays(today, 7), "00:00", s.tz).toISOString();
 
-  const [todayRows, failed, failedCount, week, publishedWeek, pinsRes, latest] = await Promise.all([
+  type SP = { id: string; title: string; categories: string[]; peak_months: number[] | null; pins: { id: string; schedules: { status: string; publish_at: string }[] }[] };
+  // One round of queries in parallel: each sequential await is a trip to the database
+  const [todayRows, failed, failedCount, week, publishedWeek, pinsRes, latest, boardsRes, seasonRes, overdue, recent] = await Promise.all([
     db.from("schedules").select(SEL).gte("publish_at", dayStart).lt("publish_at", dayEnd).order("publish_at"),
     db.from("schedules").select(SEL).eq("status", "failed").order("publish_at", { ascending: false }).limit(5),
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "failed"),
@@ -29,14 +31,13 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "published").gte("published_at", zonedToUtc(addDays(today, -7), "00:00", s.tz).toISOString()),
     db.from("pins").select("id, updated_at, headline, posts(id, title), schedules(status)").order("created_at", { ascending: false }),
     db.from("posts").select("id, title, image_url, published_at, pins(id)").order("published_at", { ascending: false }).limit(1),
-  ]);
-  const boards = must(await db.from("boards").select("id, name").order("name")) as { id: string; name: string }[];
-  type SP = { id: string; title: string; categories: string[]; peak_months: number[] | null; pins: { id: string; schedules: { status: string; publish_at: string }[] }[] };
-  const season = seasonQueue(must(await db.from("posts").select("id, title, categories, peak_months, pins(id, schedules(status, publish_at))").limit(2000)) as unknown as SP[], today, s.pins_per_post);
-  const [overdue, recent] = await Promise.all([
+    db.from("boards").select("id, name").order("name"),
+    db.from("posts").select("id, title, categories, peak_months, pins(id, schedules(status, publish_at))").limit(2000),
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "scheduled").lt("publish_at", new Date(Date.now() - 15 * 60_000).toISOString()),
     db.from("schedules").select("error").eq("status", "failed").gte("publish_at", new Date(Date.now() - 86_400_000).toISOString()).limit(50),
   ]);
+  const boards = must(boardsRes) as { id: string; name: string }[];
+  const season = seasonQueue(must(seasonRes) as unknown as SP[], today, s.pins_per_post);
   const issues = healthIssues(s, {
     now: new Date(), envToken: !!process.env.PINTEREST_ACCESS_TOKEN?.trim(), wpUrl: !!process.env.WP_URL,
     overdue: overdue.count ?? 0, recentFailures: recent.data ?? [], fmt: (iso) => fmt(iso, s.tz),

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { cache } from "react";
 
 // Server-only client with the service role key. Never import this from a client component.
 // Placeholders keep builds working where the env vars are missing (preview deploys); /api/health names what is missing.
@@ -35,6 +36,5 @@ export function must<T>(r: { data: T; error: { message: string } | null }): NonN
   return r.data as NonNullable<T>;
 }
 
-export async function getSettings(): Promise<Settings> {
-  return must(await db.from("settings").select("*").eq("id", 1).single());
-}
+// cache(): the layout and the page both ask for settings; one query per request serves both
+export const getSettings = cache(async (): Promise<Settings> => must(await db.from("settings").select("*").eq("id", 1).single()));

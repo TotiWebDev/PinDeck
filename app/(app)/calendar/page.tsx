@@ -17,9 +17,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const s = await getSettings();
   const today = localDate(new Date(), s.tz);
-  const boards = must(await db.from("boards").select("id, name").order("name")) as { id: string; name: string }[];
+  const boardsQ = db.from("boards").select("id, name").order("name");
   const week = sp.view === "week";
-  const board = boards.some((b) => b.id === sp.board) ? sp.board! : "";
   const status = ["scheduled", "published", "failed"].includes(sp.status ?? "") ? sp.status! : "";
 
   // The period on screen: a month grid (whole weeks around the month) or one week from Monday
@@ -32,11 +31,14 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     : Array.from({ length: Math.ceil((dayDiff(gridStart, first) + inMonthDays) / 7) * 7 }, (_, i) => addDays(gridStart, i));
   const inPeriod = (d: string) => (week ? true : d.startsWith(month));
 
-  const rows = must(await db.from("schedules").select(ITEM_SEL)
+  // One round of queries in parallel: each sequential await is a trip to the database
+  const [boardsRes, rowsRes, waiting] = await Promise.all([boardsQ, db.from("schedules").select(ITEM_SEL)
     .gte("publish_at", zonedToUtc(days[0], "00:00", s.tz).toISOString())
     .lt("publish_at", zonedToUtc(addDays(days[days.length - 1], 1), "00:00", s.tz).toISOString())
-    .order("publish_at")) as unknown as ItemRow[];
-  const waiting = await waitingPins();
+    .order("publish_at"), waitingPins()]);
+  const rows = must(rowsRes) as unknown as ItemRow[];
+  const boards = must(boardsRes) as { id: string; name: string }[];
+  const board = boards.some((b) => b.id === sp.board) ? sp.board! : "";
 
   // Counts and gaps use every pin (the daily aim is for the whole account); filters only change what is shown
   const byDay = new Map<string, ItemRow[]>();

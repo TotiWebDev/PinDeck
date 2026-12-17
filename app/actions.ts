@@ -3,7 +3,7 @@ import { monthsLabel } from "@/lib/season.ts";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { accounts, checkLogin, COOKIE, currentLogin, hashPassword, normUser, passwordOk, sessionToken, type Login } from "@/lib/auth.ts";
+import { accounts, checkLogin, COOKIE, currentLogin, forgetAccounts, hashPassword, normUser, passwordOk, sessionToken, type Login } from "@/lib/auth.ts";
 import { db, getSettings, must, type Box } from "@/lib/db.ts";
 import { cleanBoxes } from "@/lib/boxes.ts";
 import { byTime, importPosts, importUrls, makePins, measuredPins, planFill, publishDue, regeneratePin, duplicatePin, schedulePins, waitingPins } from "@/lib/pipeline.ts";
@@ -28,6 +28,7 @@ async function guard(): Promise<Login> {
 }
 
 async function setSession(l: Login) {
+  forgetAccounts(); // a login was just saved or changed
   (await cookies()).set(COOKIE, await sessionToken(l), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
 }
 
@@ -101,6 +102,7 @@ export async function addLogin(form: FormData) {
     const pw = newPassword(form), email = await freeEmail(form);
     await confirmMe(form);
     must(await db.from("logins").insert({ email, password_hash: await hashPassword(pw) }));
+    forgetAccounts();
     return `${email} can now log in. Send them the password yourself; they can change it in Settings.`;
   });
 }
@@ -110,6 +112,7 @@ export async function removeLogin(form: FormData) {
     const me = await guard(), id = str(form, "login_id", 64);
     if (id === me.id) throw new Error("You can’t remove your own login.");
     must(await db.from("logins").delete().eq("id", id));
+    forgetAccounts();
     return "Login removed. That person is logged out.";
   });
 }
@@ -196,9 +199,14 @@ export async function duplicate(form: FormData) {
   await run(() => `/studio/${postId}?pin=${pinId}`, async () => { pinId = await duplicatePin(pinId); return "Pin duplicated with new words."; });
 }
 
-export async function savePin(form: FormData) {
+/**
+ * Studio Save: writes the pin and answers with what was stored, without re-rendering the page.
+ * No revalidatePath here: in a server action it re-renders the whole Studio page (every query) inside the response.
+ */
+export async function savePin(form: FormData): Promise<{ error?: string; stamp?: string; photo?: string; boxes?: Box[] | null }> {
+  await guard();
   const pinId = str(form, "pin_id", 64);
-  await run(`/studio/${str(form, "post_id", 64)}?pin=${pinId}`, async () => {
+  try {
     const pin = must(await db.from("pins").select("template_id, image_url, posts(id, images, image_url)").eq("id", pinId).single());
     const post = pin.posts as unknown as { id: string; images: string[] | null; image_url: string | null };
     // An uploaded photo joins the article's photos, so every pin of the article can use it
@@ -222,13 +230,17 @@ export async function savePin(form: FormData) {
       }
       boxes = cleanBoxes(list, allowed);
     }
+    const stamp = new Date().toISOString();
     must(await db.from("pins").update({
       headline: str(form, "headline", 80), subline: str(form, "subline", 100), tagline: str(form, "tagline", 40), title: str(form, "title", 100),
       description: str(form, "description", 500), alt_text: str(form, "alt_text", 500),
       template_id, ...(boxes !== undefined ? { boxes: boxes?.length ? boxes : null } : {}),
-      updated_at: new Date().toISOString(),
+      updated_at: stamp,
     }).eq("id", pinId));
-  });
+    return { stamp, photo: photo ?? undefined, boxes: boxes === undefined ? undefined : boxes?.length ? boxes : null };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** Pins of a post that are not in the schedule (scheduled ones are locked). */

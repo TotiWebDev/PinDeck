@@ -38,10 +38,17 @@ function envLogin(): Login | null {
   return email && pw ? { id: "env", email, password_hash: pw } : null;
 }
 
-/** Saved logins, else the Vercel one; read fresh on every check so a removed login or changed password ends at once.
- *  Fails closed on database errors, except while migration 0007 has not run. */
+let seen: { at: number; rows: Promise<{ data: unknown; error: { message: string } | null }> } | undefined;
+/** Drops the cached logins, after this server changes one. */
+export const forgetAccounts = () => { seen = undefined; };
+
+/** Saved logins, else the Vercel one. Fails closed on database errors, except while migration 0007 has not run. */
 export async function accounts(): Promise<Login[]> {
-  const r = await db.from("logins").select("*").order("created_at");
+  // Every request checks the session (proxy, then each action): reuse the logins for 30 s instead of a database trip each time.
+  // shortcut: another server instance still accepts a removed login or old password for up to 30 s, drop the cache if that matters
+  if (!seen || Date.now() - seen.at > 30_000) seen = { at: Date.now(), rows: Promise.resolve(db.from("logins").select("*").order("created_at")) };
+  const r = await seen.rows;
+  if (r.error) seen = undefined; // retry a failed read next time
   if (r.error && !/logins/.test(r.error.message)) throw new Error(r.error.message);
   const rows = (r.data ?? []) as Login[], env = envLogin();
   return rows.length ? rows : env ? [env] : [];
@@ -49,8 +56,12 @@ export async function accounts(): Promise<Login[]> {
 
 export async function currentLogin(value: string | undefined): Promise<Login | null> {
   if (!value || !process.env.SESSION_SECRET) return null;
-  const l = (await accounts()).find((x) => x.id === value.split(".")[0]);
-  return l && safeEqual(value, await sessionToken(l)) ? l : null;
+  const check = async () => {
+    const l = (await accounts()).find((x) => x.id === value.split(".")[0]);
+    return l && safeEqual(value, await sessionToken(l)) ? l : null;
+  };
+  // A session the cached logins don't know may be newer than the cache (new login, new password): read the table again once
+  return (await check()) ?? (forgetAccounts(), await check());
 }
 
 export const isValidSession = async (value: string | undefined) => !!(await currentLogin(value));
