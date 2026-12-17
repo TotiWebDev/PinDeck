@@ -106,8 +106,6 @@ export default async function History({ searchParams }: { searchParams: Promise<
                         <input type="hidden" name="back" value={back} />
                         <label className="field">Board<select name="board_ids" defaultValue=""><option value="">Best board for the article (not one it was on in the last {s.board_repeat_days} days)</option>{boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
                         <p className="small muted">It goes into the next free slot. For a fresh pin Pinterest favours, <Link href={`/studio/${row.pins?.post_id}?pin=${row.pin_id}`}>duplicate it with new words</Link> instead.</p>
-                        <label className="check"><input type="checkbox" name="confirm_rights" required /><span>I own, or have permission to publish, this content and its photos.</span></label>
-                        <label className="check"><input type="checkbox" name="confirm_link" required /><span>I opened the article link: it works and matches this pin.</span></label>
                         <div><Submit className="btn sm primary" pending="Scheduling…">Schedule it again</Submit></div>
                       </form>
                     </details>

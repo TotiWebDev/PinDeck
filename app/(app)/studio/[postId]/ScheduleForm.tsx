@@ -108,12 +108,6 @@ export function ScheduleForm({ action, postId, postUrl, pins, boards, tz, slot, 
           </dl>
         </section>
         <div className="stack sticky">
-          <fieldset className="confirm">
-            <legend className="sr">Publishing confirmation</legend>
-            <div><p className="label">Publishing confirmation</p><p className="small" style={{ marginTop: 4 }}>Check these before the pins go into the schedule.</p></div>
-            <label className="check"><input type="checkbox" name="confirm_rights" required /><span>I own, or have permission to publish, this content and its photos.</span></label>
-            <label className="check"><input type="checkbox" name="confirm_link" required /><span>I opened the article link: it works and matches these pins.</span></label>
-          </fieldset>
           <Submit className="btn primary wide" pending="Scheduling…">Add to schedule</Submit>
           <button type="button" className="btn wide" onClick={() => setStep(3)}>Back</button>
         </div>

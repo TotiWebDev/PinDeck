@@ -180,8 +180,6 @@ tbody tr:hover{background:var(--ground)}
 .notice.ok{background:var(--status-published-bg);color:var(--status-published-ink)}
 .failbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.failbar p{margin-top:2px;overflow-wrap:anywhere}
 .notice.info{background:var(--accent-soft);color:var(--accent-ink)}
-.confirm{background:var(--amber-50);border:1px solid var(--amber-200);border-radius:var(--radius-box);padding:18px;display:flex;flex-direction:column;gap:14px;color:#3d2a08}
-.confirm .label{color:var(--warning)}
 .empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:48px 24px;color:var(--muted)}
 .empty strong{color:var(--text);font-size:16px}
 

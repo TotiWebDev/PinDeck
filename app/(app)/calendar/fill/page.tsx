@@ -63,9 +63,6 @@ export default async function Fill() {
           </section>
           {placed.length ? (
             <section className="card pad stack" style={{ gap: 10 }}>
-              <p className="label">Publishing confirmation</p>
-              <label className="check"><input type="checkbox" name="confirm_rights" required /><span>I own, or have permission to publish, these pins and their photos.</span></label>
-              <label className="check"><input type="checkbox" name="confirm_link" required /><span>I checked the article links: they work and match these pins.</span></label>
               <div className="row"><Submit className="btn primary" pending="Scheduling…">Schedule ticked pins</Submit><Link className="btn" href="/review">Review one by one instead</Link></div>
             </section>
           ) : null}

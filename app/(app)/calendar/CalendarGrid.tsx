@@ -225,11 +225,6 @@ function PlaceDialog({ draft, date: dropped, time: picked, slots, today, nowHm, 
           <label className="field">Board
             <select name="board_ids" defaultValue=""><option value="">Best match for this article</option>{boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           </label>
-          <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
-            <legend className="label" style={{ marginBottom: 6 }}>Publishing confirmation</legend>
-            <label className="check"><input type="checkbox" name="confirm_rights" required /><span>I own, or have permission to publish, this content and its photos.</span></label>
-            <label className="check"><input type="checkbox" name="confirm_link" required /><span>I opened the article link: it works and matches this pin.</span></label>
-          </fieldset>
           <div className="row">
             <Submit className="btn primary" pending="Scheduling…">Add to schedule</Submit>
             <Link className="btn" href={`/studio/${draft.postId}?pin=${draft.id}`}>Edit in Studio</Link>

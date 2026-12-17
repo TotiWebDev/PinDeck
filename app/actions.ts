@@ -322,7 +322,6 @@ export async function schedule(form: FormData) {
     if (at && (isNaN(at.getTime()) || at < new Date())) throw new Error("Pick a date and time in the future.");
     const pinIds = form.getAll("pin_ids").map(String);
     if (!pinIds.length) throw new Error("Tick at least one pin.");
-    if (form.get("confirm_rights") !== "on" || form.get("confirm_link") !== "on") throw new Error("Confirm both checks before adding pins to the schedule.");
     const r = await schedulePins(pinIds, mode, at, form.getAll("board_ids").map(String).filter(Boolean));
     if (mode === "now") await publishDue();
     const why = !r.boards ? "there is no active board: sync or add boards on the Boards page"
@@ -335,7 +334,6 @@ export async function schedule(form: FormData) {
 /** "Fill the calendar": schedules the ticked waiting pins into the next free slots (planned again now, so nothing collides). */
 export async function fillCalendar(form: FormData) {
   await run("/calendar", async () => {
-    if (form.get("confirm_rights") !== "on" || form.get("confirm_link") !== "on") throw new Error("Confirm both checks before adding pins to the schedule.");
     const picked = new Set(form.getAll("pin_ids").map(String));
     const ids = (await waitingPins()).map((p) => p.id).filter((id) => picked.has(id)); // a pin scheduled meanwhile is left alone
     if (!ids.length) throw new Error("Tick at least one pin.");
