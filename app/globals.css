@@ -409,3 +409,8 @@ details>summary.btn{list-style:none;display:inline-flex;width:max-content}detail
 .pager{display:flex;align-items:center;justify-content:space-between;gap:12px}
 @media (max-width:520px){.addlink{flex-direction:column;align-items:stretch}}
 .pinthumb{position:relative;overflow:hidden;display:block}
+.meter{position:relative;flex:1;height:6px;border-radius:3px;background:var(--gray-50);min-width:80px}
+.meter span{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent)}
+.meter i{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--text)}
+.pickrow{flex-wrap:wrap}
+@media (max-width:520px){.pickrow .grow{flex-basis:100%}}
