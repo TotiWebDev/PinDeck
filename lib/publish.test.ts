@@ -11,6 +11,7 @@ test("two overlapping publish runs post a due pin once", async () => {
     await new Promise((r) => setImmediate(r)); // let the two runs interleave like real network calls
     const url = new URL(String(input)), q = url.searchParams, method = init?.method ?? "GET";
     if (url.hostname === "api.pinterest.com") { posted++; return json({ id: "pin-on-pinterest" }); }
+    if (url.hostname === "blog.example") return new Response("<html></html>");
     const table = url.pathname.split("/").pop();
     if (table === "schedules" && method === "GET") return json(row.status === "scheduled" ? [row] : []);
     if (table === "schedules" && method === "PATCH") {

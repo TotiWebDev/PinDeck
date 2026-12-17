@@ -54,6 +54,8 @@ Pinterest reviews each app by hand. The common reasons for rejection are:
 - The use case is unclear. Describe it as: *"Private tool for one blogger: creates and schedules pins linking to my own WordPress articles on my own account."*
 - The demo video doesn't show the full flow. Record it in Trial or sandbox mode: log in, connect Pinterest (show the OAuth consent screen), pick a post, show the generated pins, edit one and tick the ones to schedule, schedule them, then show it created in the sandbox and listed in History, and finish with Disconnect.
 
+The app has a **Pinterest review** page (under Set up) that checks what is ready, gives the form values and the demo-video steps, and lists what to change once approved.
+
 ## Tests
 
 ```bash

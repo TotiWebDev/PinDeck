@@ -172,7 +172,10 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const touch = () => setDirty(true);
+  // Every edit bumps rev (read after a save to see if more edits came in) and edits (which restarts the autosave timer)
+  const rev = useRef(0);
+  const [edits, setEdits] = useState(0);
+  const touch = () => { rev.current++; setDirty(true); setEdits((n) => n + 1); setSaveError(undefined); };
   const commit = (next: Box[], remember = true) => {
     if (remember) { past.current = [...past.current.slice(-49), boxes]; future.current = []; }
     setBoxes(next);
@@ -297,17 +300,32 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   };
   const [dupping, setDupping] = useState<string | null>(null); // Gemini writes the copy's words: a few seconds
   useEffect(() => setDupping(null), [p.pins]); // the server's answer (new pin or error) brings a fresh pin list
-  // Save stays on the page: the pin is written and the editor keeps its state, nothing is reloaded
-  const saveNow = async (fd: FormData) => {
-    setSaveError(undefined);
+  // Save stays on the page: the pin is written and the editor keeps its state, nothing is reloaded.
+  // Autosave calls the same thing 1.5 s after the last edit; Save does it at once.
+  const form = useRef<HTMLFormElement>(null);
+  const inFlight = useRef(false), again = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const saveNow = async (fd?: FormData) => {
+    if (inFlight.current || !form.current) { again.current = true; return; } // one save at a time; the newer edits follow
+    inFlight.current = true; setSaving(true); setSaveError(undefined);
+    const at = rev.current, sent = boxes;
     let r: Awaited<ReturnType<typeof savePin>>;
-    try { r = await savePin(fd); } catch { r = { error: "Couldn’t reach the server. Check your connection and press Save again." }; }
+    try { r = await savePin(fd ?? new FormData(form.current)); } catch { r = { error: "Couldn’t reach the server. Check your connection; it saves again with your next change, or press Save." }; }
+    inFlight.current = false; setSaving(false);
     if (r.error || !r.stamp) { setSaveError(r.error ?? "Save failed. Press Save again."); return; }
-    const next = (r.boxes ?? boxes).map((b) => (b.src === "upload" ? { ...b, src: r.photo } : b));
-    const photos = r.photo ? [...p.photos, r.photo] : p.photos;
-    setBoxes(next); setUpload(undefined); setDirty(false);
-    p.onSaved?.({ boxes: next, photos, styleId, ...text, pin: { ...p.pin, ...meta } }, r.stamp);
+    const photo = r.photo, settled = at === rev.current; // settled: no edit came in while saving
+    const fix = (bs: Box[]) => bs.map((b) => (b.src === "upload" ? { ...b, src: photo } : b));
+    if (photo) { const f = form.current?.querySelector<HTMLInputElement>("#pin-photo"); if (f) f.value = ""; setUpload(undefined); }
+    if (settled) { if (r.boxes) setBoxes(r.boxes); else if (photo) setBoxes(fix); setDirty(false); } else if (photo) setBoxes(fix);
+    p.onSaved?.({ boxes: r.boxes ?? fix(sent), photos: photo ? [...p.photos, photo] : p.photos, styleId, ...text, pin: { ...p.pin, ...meta } }, r.stamp);
+    if (again.current || !settled) { again.current = false; setEdits((n) => n + 1); } // saves what came in meanwhile, with the current values
   };
+  useEffect(() => {
+    if (!dirty || p.tpl || !p.editable || saveError) return; // after an error, the next edit or Save tries again
+    const t = setTimeout(() => void saveNow(), 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edits, dirty]);
   const leave = (e: React.MouseEvent) => { if (dirty && !confirm("Leave without saving? Your changes to this pin are lost.")) e.preventDefault(); };
 
   const words = (t: Box) => t.kind === "text" ? t.text ?? "" : t.kind === "headline" || t.kind === "subline" || t.kind === "tagline" ? text[t.kind] : p.host;
@@ -358,7 +376,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   return (<>
     {p.tpl ? null : <form id="delpin" action={deletePin} hidden><input type="hidden" name="post_id" value={p.post.id} /><input type="hidden" name="keep" value={p.pin.id} /></form>}
     {p.tpl ? null : <form id="duppin" action={duplicate} hidden><input type="hidden" name="post_id" value={p.post.id} /></form>}
-    <form action={p.tpl ? saveTemplateForm : saveNow} className={`pinstudio${p.tpl ? " tplmode" : ""}`}>
+    <form ref={form} action={p.tpl ? saveTemplateForm : saveNow} className={`pinstudio${p.tpl ? " tplmode" : ""}`}>
       {brandUrl ? <style>{`@font-face{font-family:"Brand font";src:url(${JSON.stringify(brandUrl)})}`}</style> : null}
       <input type="hidden" name="pin_id" value={p.pin.id} />
       <input type="hidden" name="post_id" value={p.post.id} />
@@ -383,7 +401,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
           </div>
         )}
         {saveError ? <span className="save-state dirty" role="alert">{saveError}</span>
-          : <span className={`save-state${dirty ? " dirty" : ""}`} role="status">{!p.editable ? "Scheduled: unschedule it to edit or delete" : dirty ? "Unsaved changes" : "All changes saved"}</span>}
+          : <span className={`save-state${dirty ? " dirty" : ""}`} role="status">{!p.editable ? "Scheduled: unschedule it to edit or delete" : saving ? "Saving…" : dirty ? (p.tpl ? "Unsaved changes" : "Changes not saved yet") : "All changes saved"}</span>}
         <button type="button" className="btn icon" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (Ctrl/⌘ Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" /></svg></button>
         <button type="button" className="btn icon" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (Ctrl/⌘ Shift Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" /></svg></button>
         <Submit className="btn dark" pending="Saving…" disabled={!p.editable || (!dirty && !!p.tpl?.id)}>{p.tpl && !p.tpl.id ? "Add template" : "Save"}</Submit>

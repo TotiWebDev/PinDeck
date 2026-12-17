@@ -6,6 +6,7 @@ import { addDays, fmt } from "./time.ts";
 import { groupBy, halfHour } from "./results.ts";
 import { pinImageUrl, pinLink } from "./pinimage.ts";
 import { nextAttempt } from "./retry.ts";
+import { checkLink } from "./linkcheck.ts";
 import { failureEmail, sendAlert } from "./alert.ts";
 import { syncPosts } from "./wordpress.ts";
 import { fetchPage } from "./extract.ts";
@@ -184,6 +185,7 @@ export async function publishDue(limit = 10) {
     try {
       const pin = must(await db.from("pins").select("*, posts(url), templates(name)").eq("id", s.pin_id).single());
       const board = must(await db.from("boards").select("pinterest_id").eq("id", s.board_id).single());
+      await checkLink(pin.posts.url); // a dead or broken article is held, never posted
       const res = await createPin({
         boardId: board.pinterest_id, title: pin.title, description: pin.description,
         link: pinLink(pin.posts.url, pin.templates?.name), altText: pin.alt_text, imageUrl: pinImageUrl(pin),

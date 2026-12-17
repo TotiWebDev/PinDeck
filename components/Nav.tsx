@@ -5,7 +5,7 @@ import { Icon, type IconName } from "@/components/Icon.tsx";
 
 const GROUPS: [string, [string, string, IconName][]][] = [
   ["Publish", [["/", "Today", "home"], ["/posts", "Posts and pins", "posts"], ["/calendar", "Calendar", "calendar"], ["/history", "History", "history"]]],
-  ["Set up", [["/boards", "Boards", "boards"], ["/templates", "Templates", "templates"], ["/settings", "Settings", "settings"]]],
+  ["Set up", [["/boards", "Boards", "boards"], ["/templates", "Templates", "templates"], ["/settings", "Settings", "settings"], ["/pinterest-review", "Pinterest review", "check"]]],
 ];
 
 /** `review`: drafted pins not yet scheduled, shown as a count on Posts. */
