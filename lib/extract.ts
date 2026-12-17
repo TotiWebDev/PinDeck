@@ -47,7 +47,7 @@ export function imagesFrom(html: string, base: string, limit = 24): string[] {
   return [...out.values()];
 }
 
-export type Page = { url: string; title: string; excerpt: string; content_text: string; image_url: string | null; images: string[] };
+export type Page = { url: string; title: string; excerpt: string; content_text: string; headings: string[]; image_url: string | null; images: string[] };
 
 export function parsePage(html: string, url: string): Page {
   const region = (tag: string) => html.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*)</${tag}>`, "i"))?.[1];
@@ -61,6 +61,9 @@ export function parsePage(html: string, url: string): Page {
     url, title: title.slice(0, 300),
     excerpt: meta(html, "description", "og:description", "twitter:description").slice(0, 1000),
     content_text: stripHtml(body).slice(0, 20000),
+    // The article's outline: its h2 and h3 section titles in order, h3 indented under its h2
+    headings: [...new Set([...body.matchAll(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi)]
+      .map((m) => (m[1] === "3" ? "  " : "") + stripHtml(m[2]).slice(0, 150)).filter((h) => h.trim()))].slice(0, 60),
     image_url: images[0] ?? null, images,
   };
 }

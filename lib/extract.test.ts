@@ -7,7 +7,7 @@ const HTML = `<html><head><title>Ignored &amp; title</title>
 <meta name="description" content="Two days of tiles &amp; port wine.">
 <meta property="og:image" content="/wp-content/uploads/porto-hero.jpg">
 </head><body><header><img src="/logo.png"></header>
-<article><h1>48 hours in Porto</h1><p>Start at the Ribeira.</p>
+<article><h1>48 hours in Porto</h1><p>Start at the Ribeira.</p><h2>Day 1: <em>Ribeira</em> &amp; Gaia</h2><h3>Where to eat</h3><h2>Day 2</h2>
 <img src="/wp-content/uploads/ribeira-300x200.jpg" srcset="/wp-content/uploads/ribeira-300x200.jpg 300w, /wp-content/uploads/ribeira.jpg 1200w">
 <img src="/wp-content/uploads/ribeira.jpg">
 <img data-src="https://cdn.example.com/tram.webp" src="data:image/gif;base64,R0">
@@ -26,6 +26,7 @@ test("parsePage reads title, description, text and the article's photos", () => 
     "https://cdn.example.com/tram.webp",
   ]);
   assert.equal(p.image_url, p.images[0]);
+  assert.deepEqual(p.headings, ["Day 1: Ribeira & Gaia", "  Where to eat", "Day 2"]);
 });
 
 test("checkUrl refuses private and non-web addresses", () => {

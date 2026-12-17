@@ -17,5 +17,6 @@ test("Gemini reads the title, meta description and only the first 500 words", as
   assert.match(brief, /Meta description: Temples and tea\./);
   assert.match(brief, /first 500 words of 800/);
   assert.ok(brief.includes("w499") && !brief.includes("w500"));
-  assert.doesNotMatch(postBrief({ title: "T", url: "u", categories: [], excerpt: "", content_text: "short" }), /Meta description/);
+  assert.doesNotMatch(postBrief({ title: "T", url: "u", categories: [], excerpt: "", content_text: "short" }), /Meta description|Section headings/);
+  assert.match(postBrief({ title: "T", url: "u", categories: [], excerpt: "", content_text: "x", headings: ["Day 1", "  Where to eat"] }), /Section headings[^\n]*\n- Day 1\n  - Where to eat/);
 });

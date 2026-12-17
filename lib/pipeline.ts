@@ -24,21 +24,27 @@ export async function makePins(postId: string, count?: number, onlyIfNone = fals
   catch (e) { await db.from("posts").update({ autopilot_at: null }).eq("id", postId); throw e; } // the next sync tries again
 }
 
+/**
+ * WordPress sync stores only titles and links: the article's text, headings and photos are read the first time
+ * Gemini writes for it (and once more for articles read before headings were kept).
+ */
+async function readArticle(post: Post): Promise<Post> {
+  if (post.content_text && (post.images ?? []).length >= 2 && post.headings) return post;
+  try {
+    const page = await fetchPage(post.url);
+    return must(await db.from("posts").update({
+      images: page.images.length > (post.images ?? []).length ? page.images : post.images,
+      image_url: post.image_url ?? page.image_url,
+      content_text: post.content_text || page.content_text,
+      excerpt: post.excerpt || page.excerpt,
+      headings: page.headings,
+    }).eq("id", post.id).select("*").single()) as Post;
+  } catch { return post; } // the article stays as it is; Gemini works from what is stored
+}
+
 async function draftPins(postId: string, count?: number, onlyIfNone = false): Promise<Pin[]> {
   const s = await getSettings();
-  let post = must(await db.from("posts").select("*").eq("id", postId).single()) as Post;
-  // WordPress sync stores only titles and links: read the article's text and photos the first time pins are made
-  if (!post.content_text || (post.images ?? []).length < 2) {
-    try {
-      const page = await fetchPage(post.url);
-      post = must(await db.from("posts").update({
-        images: page.images.length > (post.images ?? []).length ? page.images : post.images,
-        image_url: post.image_url ?? page.image_url,
-        content_text: post.content_text || page.content_text,
-        excerpt: post.excerpt || page.excerpt,
-      }).eq("id", postId).select("*").single()) as Post;
-    } catch { /* the article stays as it is; Gemini works from the title */ }
-  }
+  const post = await readArticle(must(await db.from("posts").select("*").eq("id", postId).single()) as Post);
   const boards = await activeBoards();
   const templates = await activeTemplates();
   const photos = [...new Set([post.image_url, ...(post.images ?? [])].filter((x): x is string => !!x))];
@@ -72,7 +78,7 @@ export async function importUrls(urls: string[]) {
         const page = await fetchPage(u);
         const known = must(await db.from("posts").select("id").eq("url", page.url).limit(1))[0];
         ids[i + j] = known
-          ? (must(await db.from("posts").update({ images: page.images, image_url: page.image_url }).eq("id", known.id)), known.id)
+          ? (must(await db.from("posts").update({ images: page.images, image_url: page.image_url, headings: page.headings }).eq("id", known.id)), known.id)
           : must(await db.from("posts").insert({ ...page, published_at: new Date().toISOString() }).select("id").single()).id;
       } catch (e) { errors.push(`${u}: ${e instanceof Error ? e.message : e}`); }
     }));
@@ -84,7 +90,7 @@ export async function importUrls(urls: string[]) {
 async function freshCopy(pinId: string, hint = "") {
   const s = await getSettings();
   const pin = must(await db.from("pins").select("*, posts(*)").eq("id", pinId).single());
-  const copy = await writeCopy(pin.posts as Post, await activeBoards(), 1, s.voice, hint);
+  const copy = await writeCopy(await readArticle(pin.posts as Post), await activeBoards(), 1, s.voice, hint);
   if (!copy.pins[0]) throw new Error("Gemini returned no copy. Try again.");
   return { pin: pin as Pin, words: copy.pins[0] };
 }

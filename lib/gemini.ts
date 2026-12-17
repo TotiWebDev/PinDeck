@@ -55,14 +55,15 @@ async function generate(contents: unknown, config: Record<string, unknown>) {
   return (json.candidates?.[0]?.content?.parts?.[0]?.text ?? "") as string;
 }
 
-/** What Gemini reads about a post: title, link, categories, meta description and the opening 500 words (less to read, faster answers). */
-export function postBrief(post: Pick<Post, "title" | "url" | "categories" | "excerpt" | "content_text">) {
+/** What Gemini reads about a post: title, link, categories, meta description, section headings and the opening 500 words (less to read, faster answers). */
+export function postBrief(post: Pick<Post, "title" | "url" | "categories" | "excerpt" | "content_text" | "headings">) {
   const words = (post.content_text ?? "").split(/\s+/).filter(Boolean);
   return [
     `Post title: ${post.title}`,
     `Post URL: ${post.url}`,
     `Categories: ${post.categories.join(", ")}`,
     post.excerpt ? `Meta description: ${post.excerpt}` : "",
+    post.headings?.length ? `Section headings (the whole article's outline; use them for angles beyond the opening):\n${post.headings.map((h) => (h.startsWith("  ") ? "  - " : "- ") + h.trim()).join("\n")}` : "",
     `Opening of the post (first 500 words${words.length > 500 ? ` of ${words.length}` : ""}):`,
     words.slice(0, 500).join(" "),
   ].filter(Boolean).join("\n");
