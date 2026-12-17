@@ -11,7 +11,7 @@ export default async function Review({ searchParams }: { searchParams: Promise<{
   const waiting = await waitingPins();
   const boards = must(await db.from("boards").select("id, name").eq("active", true).order("name")) as { id: string; name: string }[];
   const pins = [...waiting.filter((p) => !skip.has(p.id)), ...waiting.filter((p) => skip.has(p.id))].map((p) => ({
-    id: p.id, src: pinImagePath(p), title: p.title, description: p.description, postId: p.post_id, postTitle: p.posts.title, url: p.posts.url,
+    id: p.id, src: pinImagePath(p), title: p.title, description: p.description, alt: p.alt_text, postId: p.post_id, postTitle: p.posts.title, url: p.posts.url,
   }));
   return (
     <>

@@ -6,7 +6,7 @@ import { deletePin, schedule } from "@/app/actions.ts";
 import { Submit } from "@/components/Submit.tsx";
 import type { BoardOpt } from "@/components/PinDialog.tsx";
 
-type P = { id: string; src: string; title: string; description: string; postId: string; postTitle: string; url: string };
+type P = { id: string; src: string; title: string; description: string; alt: string; postId: string; postTitle: string; url: string };
 
 export function ReviewQueue({ pins, boards, skipped: initial }: { pins: P[]; boards: BoardOpt[]; skipped: string[] }) {
   const router = useRouter();
@@ -62,6 +62,7 @@ export function ReviewQueue({ pins, boards, skipped: initial }: { pins: P[]; boa
         <h2 style={{ fontSize: 22, lineHeight: 1.3 }}>{p.title}</h2>
         <p className="small muted">From <a href={p.url} target="_blank" rel="noreferrer">{p.postTitle}</a></p>
         {p.description ? <p style={{ whiteSpace: "pre-line" }}>{p.description}</p> : null}
+        {p.alt ? <p className="small muted"><strong>Alt text:</strong> {p.alt}</p> : null}
 
         <form ref={scheduleForm} action={schedule} className="stack" style={{ gap: 10 }}>
           <input type="hidden" name="post_id" value={p.postId} /><input type="hidden" name="pin_ids" value={p.id} />

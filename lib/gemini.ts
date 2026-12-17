@@ -15,8 +15,8 @@ const schema = {
           subline: { type: "STRING", description: "On-image supporting line, max 60 characters" },
           tagline: { type: "STRING", description: "Very short on-image extra line, max 25 characters: the exact place or a qualifier, e.g. 'In Hiriketiya', 'Italy', 'A local's guide'" },
           title: { type: "STRING", description: "Pinterest pin title, max 100 characters, main keyword first" },
-          description: { type: "STRING", description: "Pinterest description, 200-480 characters, natural sentences, 2-3 keywords, no hashtags" },
-          alt_text: { type: "STRING", description: "Describes the post's main photo for screen readers, max 200 characters" },
+          description: { type: "STRING", description: "Pinterest description, 300-480 characters including hashtags: first-person 'we' sentences, main keyword in the first sentence, 2-3 emojis, then 3-5 hashtags on the last line" },
+          alt_text: { type: "STRING", description: "Describes the post's main photo for screen readers in plain words, max 200 characters, no emojis or hashtags" },
         },
         required: ["headline", "subline", "tagline", "title", "description", "alt_text"],
       },
@@ -31,6 +31,17 @@ export async function writeCopy(post: Post, boards: Board[], count: number, voic
   const prompt = `You write Pinterest pins for a travel blog post. Voice: ${voice}
 Write ${count} different pin variations for the post below. Each variation must use a different angle
 (e.g. itinerary, tips, list, question) so they work as fresh pins on different boards.
+
+Descriptions (Pinterest search reads them, so they carry the SEO):
+- Write as the authors, Toti and Ale, in "we" for what they did together ("We stayed...", "we loved..."). Speak to the reader as "you".
+- Put the main keyword (place + topic, e.g. "Vijitt Resort Phuket review") in the first sentence, and 1-2 natural variations later.
+- Only mention experiences, opinions and details that are in the post text. Never invent any.
+- Contractions, British English, warm and direct, like telling a friend. Medium sentences, no semicolons, no em dashes.
+- 2-3 emojis that fit the content (e.g. 🌴 🏝️ ✈️), placed inside or at the end of sentences, never stacked.
+- End with a new line of 3-5 relevant hashtags, specific to general (e.g. #Phuket #ThailandTravel #TravelTips). These are required.
+- Never use: hidden gem, must-visit, bucket list, breathtaking, magical, mesmerizing, unlock, delve, dive into, seamless, ultimate, in the heart of, explorers, visitors, travellers.
+- Titles and on-image text: no emojis, no hashtags.
+
 Then pick up to ${count} boards from the list that fit the post best.
 
 Boards (id: name — description):
