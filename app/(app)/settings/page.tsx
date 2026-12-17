@@ -5,11 +5,15 @@ import { accounts, COOKIE, currentLogin } from "@/lib/auth.ts";
 import { Submit } from "@/components/Submit.tsx";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
-import { addLogin, changeEmail, changePassword, disconnectPinterest, removeLogin, saveSettings, syncPinterestBoards, testAlert } from "@/app/actions.ts";
+import { addLogin, changeEmail, changePassword, disconnectPinterest, removeLogin, saveSettings, syncPinterestBoards, testAlert, useBestTimes } from "@/app/actions.ts";
+import { byTime, measuredPins } from "@/lib/pipeline.ts";
+import { bestTimes } from "@/lib/results.ts";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
-  const [s, me, people] = await Promise.all([getSettings(), currentLogin((await cookies()).get(COOKIE)?.value), accounts()]);
+  const [s, me, people, measured] = await Promise.all([getSettings(), currentLogin((await cookies()).get(COOKIE)?.value), accounts(), measuredPins()]);
+  const times = byTime(measured, s.tz, 1);
+  const suggest = bestTimes(byTime(measured, s.tz), s.slots.length);
   const current = <label className="field">Your current password<input type="password" name="current" required autoComplete="current-password" /></label>;
   return (
     <>
@@ -75,6 +79,25 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           </form>
         ) : null}
         <span className="small muted">Publishing to {process.env.PINTEREST_API_BASE?.includes("sandbox") ? "the Pinterest sandbox (Trial access: pins are visible only to you)" : "Pinterest"}.</span>
+      </section>
+      <section className="card pad stack" aria-labelledby="times-h" style={{ gap: 10 }}>
+        <div className="card-head"><h2 id="times-h" style={{ fontSize: 16 }}>Posting times from your results</h2><span className="small muted">visits to your blog per pin, by the time it went out</span></div>
+        {times.length ? (
+          <>
+            <div className="works" style={{ gridTemplateColumns: "minmax(0, 420px)" }}><div>
+              {times.slice(0, 8).map((g, i) => (
+                <div key={g.label} className={`work-row${i ? "" : " lead"}`}>
+                  <span className="grow">{g.label} <span className="small muted">· {g.pins} pins{s.slots.includes(g.label) ? " · one of your times" : ""}</span></span>
+                  <span className="num">{g.perPin.toFixed(1)}</span>
+                  <span className="work-bar" style={{ width: `${times[0].perPin ? (g.perPin / times[0].perPin) * 100 : 0}%` }} />
+                </div>
+              ))}
+            </div></div>
+            {suggest.length && suggest.join() !== [...s.slots].sort().join()
+              ? <form action={useBestTimes} className="row"><span>Your best {suggest.length}: <strong>{suggest.join(", ")}</strong></span><Submit className="btn sm primary" pending="Saving…">Use these times</Submit></form>
+              : <p className="small muted">{suggest.length ? "Your daily times are already your best ones." : `To compare times, pins need to go out at more than ${s.slots.length} different times, with 3 measured pins each. Pick a new time for a few pins from the calendar to test it.`}</p>}
+          </>
+        ) : <p className="small muted">Once Pinterest sends figures for your pins (History → Pin results), this ranks your posting times and offers the best ones.</p>}
       </section>
       <form action={saveSettings} className="card pad stack">
         <h2 style={{ fontSize: 16 }}>Schedule</h2>

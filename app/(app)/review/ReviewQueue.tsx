@@ -12,9 +12,6 @@ export function ReviewQueue({ pins, boards, skipped: initial }: { pins: P[]; boa
   const router = useRouter();
   const [at, setAt] = useState(0);
   const [skipped, setSkipped] = useState(initial);
-  // The two checks are about the person's own content and links: once ticked they stay ticked while going through the queue
-  const [rights, setRights] = useState(false);
-  const [link, setLink] = useState(false);
   const scheduleForm = useRef<HTMLFormElement>(null);
   const deleteForm = useRef<HTMLFormElement>(null);
   // After a schedule or delete the list comes back without that pin and with skipped ones at the end: start from the top
@@ -70,8 +67,6 @@ export function ReviewQueue({ pins, boards, skipped: initial }: { pins: P[]; boa
           <label className="field">Board
             <select name="board_ids" defaultValue="" key={p.id}><option value="">Best match for this article</option>{boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           </label>
-          <label className="check"><input type="checkbox" name="confirm_rights" checked={rights} onChange={(e) => setRights(e.target.checked)} required /><span>I own, or have permission to publish, this content and its photos.</span></label>
-          <label className="check"><input type="checkbox" name="confirm_link" checked={link} onChange={(e) => setLink(e.target.checked)} required /><span>I opened the article link: it works and matches this pin.</span></label>
           <div className="row">
             <Submit className="btn primary" pending="Scheduling…">Schedule in the next free slot</Submit>
             <Link className="btn" href={`/studio/${p.postId}?pin=${p.id}`}>Edit in Studio</Link>

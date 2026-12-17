@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { accounts, checkLogin, COOKIE, currentLogin, hashPassword, normUser, passwordOk, sessionToken, type Login } from "@/lib/auth.ts";
 import { db, getSettings, must, type Box } from "@/lib/db.ts";
 import { cleanBoxes } from "@/lib/boxes.ts";
-import { importPosts, importUrls, makePins, planFill, publishDue, regeneratePin, duplicatePin, schedulePins, waitingPins } from "@/lib/pipeline.ts";
+import { byTime, importPosts, importUrls, makePins, measuredPins, planFill, publishDue, regeneratePin, duplicatePin, schedulePins, waitingPins } from "@/lib/pipeline.ts";
+import { bestTimes } from "@/lib/results.ts";
 import { boardsSynced, createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 import { BUILT_IN } from "@/lib/styles.ts";
@@ -321,7 +322,6 @@ export async function schedule(form: FormData) {
     if (at && (isNaN(at.getTime()) || at < new Date())) throw new Error("Pick a date and time in the future.");
     const pinIds = form.getAll("pin_ids").map(String);
     if (!pinIds.length) throw new Error("Tick at least one pin.");
-    if (form.get("confirm_rights") !== "on" || form.get("confirm_link") !== "on") throw new Error("Confirm both checks before adding pins to the schedule.");
     const r = await schedulePins(pinIds, mode, at, form.getAll("board_ids").map(String).filter(Boolean));
     if (mode === "now") await publishDue();
     const why = !r.boards ? "there is no active board: sync or add boards on the Boards page"
@@ -334,7 +334,6 @@ export async function schedule(form: FormData) {
 /** "Fill the calendar": schedules the ticked waiting pins into the next free slots (planned again now, so nothing collides). */
 export async function fillCalendar(form: FormData) {
   await run("/calendar", async () => {
-    if (form.get("confirm_rights") !== "on" || form.get("confirm_link") !== "on") throw new Error("Confirm both checks before adding pins to the schedule.");
     const picked = new Set(form.getAll("pin_ids").map(String));
     const ids = (await waitingPins()).map((p) => p.id).filter((id) => picked.has(id)); // a pin scheduled meanwhile is left alone
     if (!ids.length) throw new Error("Tick at least one pin.");
@@ -491,5 +490,55 @@ export async function setSeason(form: FormData) {
     const peak = mode === "auto" ? null : mode === "none" ? [] : months.length ? months : null;
     must(await db.from("posts").update({ peak_months: peak }).eq("id", str(form, "post_id", 64)));
     return peak === null ? "Season set to automatic." : peak.length ? `Season saved: ${monthsLabel(peak)}.` : "Marked as not seasonal.";
+  });
+}
+
+/** History's bulk bar: `op` is the button pressed; `ids` the ticked schedules. Each op only touches rows in a state it applies to. */
+export async function bulkSchedules(form: FormData) {
+  const back = str(form, "back", 300);
+  await run(back.startsWith("/") ? back : "/history", async () => {
+    const ids = [...new Set(form.getAll("ids").map(String))].slice(0, 500);
+    if (!ids.length) throw new Error("Tick at least one pin.");
+    const op = str(form, "op", 12);
+    if (op === "move") {
+      const board = str(form, "board_id", 64);
+      if (!board) throw new Error("Pick a board to move them to.");
+      const n = must(await db.from("schedules").update({ board_id: board }).in("id", ids).eq("status", "scheduled").select("id")).length;
+      return `${n} pins moved to another board.`;
+    }
+    if (op === "shift") {
+      const days = Math.round(Number(form.get("days")));
+      if (!days || Math.abs(days) > 90) throw new Error("Shift by between 1 and 90 days, earlier (−) or later.");
+      const rows = must(await db.from("schedules").select("id, publish_at").in("id", ids).eq("status", "scheduled")) as { id: string; publish_at: string }[];
+      const moved = rows.map((r) => ({ id: r.id, at: new Date(Date.parse(r.publish_at) + days * 86_400_000) }));
+      if (moved.some((m) => m.at < new Date())) throw new Error("That would move some pins into the past. Shift them later, or fewer days.");
+      for (const m of moved) must(await db.from("schedules").update({ publish_at: m.at.toISOString() }).eq("id", m.id).eq("status", "scheduled"));
+      return `${moved.length} pins moved ${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"} ${days > 0 ? "later" : "earlier"}.`;
+    }
+    if (op === "remove") {
+      const n = must(await db.from("schedules").delete().in("id", ids).in("status", ["scheduled", "failed"]).select("id")).length;
+      return `${n} pins taken off the calendar. Pins with no other date wait in the calendar’s tray.`;
+    }
+    if (op === "retry") {
+      // Interrupted pins may already be live on Pinterest: those are left for a person to check one by one
+      const rows = must(await db.from("schedules").select("id, error").in("id", ids).eq("status", "failed")) as { id: string; error: string | null }[];
+      const ok = rows.filter((r) => !String(r.error ?? "").startsWith("Interrupted")).map((r) => r.id);
+      if (!ok.length) throw new Error("Nothing to retry: interrupted pins may already be on Pinterest, so check and retry those one at a time.");
+      must(await db.from("schedules").update({ status: "scheduled", attempts: 0, error: null, publish_at: new Date().toISOString() }).in("id", ok).eq("status", "failed"));
+      const r = await publishDue(ok.length);
+      return `${r.ok} published${r.failed ? `, ${r.failed} failed again` : ""}${rows.length > ok.length ? `; ${rows.length - ok.length} interrupted left to check` : ""}.`;
+    }
+    throw new Error("Unknown action.");
+  });
+}
+
+/** Settings: replaces the daily times with the best ones from the pins' own results (worked out again here, not taken from the form). */
+export async function useBestTimes() {
+  await run("/settings", async () => {
+    const s = await getSettings();
+    const times = bestTimes(byTime(await measuredPins(), s.tz), s.slots.length);
+    if (!times.length) throw new Error("Not enough results yet to choose posting times.");
+    must(await db.from("settings").update({ slots: times }).eq("id", 1));
+    return `Daily times set to ${times.join(", ")}.`;
   });
 }

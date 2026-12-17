@@ -44,7 +44,7 @@ KPI cards for the month, a month grid of rounded day cells (pin thumbnails, "2/4
 
 ## Pin editor (Studio)
 
-Pin tabs; "Pin image · from your page" photo picker (every photo found on the article, plus Upload); headline, subline, title, description, alt text, template; a sticky live preview that re-renders as you type. Steps 3–4 are one form: pins, boards with "Suggested" badges and when, then a summary with the publishing confirmation (two required ticks) before "Add to schedule".
+Pin tabs; "Pin image · from your page" photo picker (every photo found on the article, plus Upload); headline, subline, title, description, alt text, template; a sticky live preview that re-renders as you type. Steps 3–4 are one form: pins, boards with "Suggested" badges and when, then a summary before "Add to schedule".
 
 ## Words of the trade
 

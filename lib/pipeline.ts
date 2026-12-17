@@ -2,7 +2,8 @@ import { db, getSettings, must, type Board, type Pin, type Post, type Schedule, 
 import { plan, type Busy, type Placement } from "./distribute.ts";
 import { writeCopy } from "./gemini.ts";
 import { createPin, pinStats } from "./pinterest.ts";
-import { addDays } from "./time.ts";
+import { addDays, fmt } from "./time.ts";
+import { groupBy, halfHour } from "./results.ts";
 import { pinImageUrl, pinLink } from "./pinimage.ts";
 import { nextAttempt } from "./retry.ts";
 import { failureEmail, sendAlert } from "./alert.ts";
@@ -256,3 +257,15 @@ export async function tick() {
   const results = await syncResults().catch(() => ({ results: 0 }));
   return { ...published, ...(await importPosts()), ...results };
 }
+
+export type Measured = { pin_id: string; publish_at: string; stats_at: string; impressions: number | null; saves: number | null; outbound_clicks: number | null;
+  boards: { name: string } | null; pins: { id: string; title: string; post_id: string; updated_at: string; templates: { name: string } | null } | null };
+
+/** Published pins of the last 120 days that have Pinterest figures (the ones syncResults keeps fresh). */
+export async function measuredPins(): Promise<Measured[]> {
+  return must(await db.from("schedules").select("pin_id, publish_at, stats_at, impressions, saves, outbound_clicks, boards(name), pins(id, title, post_id, updated_at, templates(name))")
+    .eq("status", "published").not("outbound_clicks", "is", null).gte("published_at", new Date(Date.now() - 120 * 86_400_000).toISOString()).limit(5000)) as unknown as Measured[];
+}
+
+/** Visits per pin by posting time (half hours, in the account's timezone), best first. */
+export const byTime = (rows: Measured[], tz: string, min = 2) => groupBy(rows, (r) => halfHour(fmt(r.publish_at, tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })), min);
