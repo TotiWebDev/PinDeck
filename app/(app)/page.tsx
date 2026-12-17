@@ -9,6 +9,7 @@ import { createPinsForPost, retry, retryAll } from "@/app/actions.ts";
 import { ITEM_SEL as SEL, toItem, type ItemRow as Row } from "@/lib/pinitem.ts";
 import { PinButton } from "@/components/PinDialog.tsx";
 import { healthIssues } from "@/lib/health.ts";
+import { LEAD_DAYS, seasonQueue } from "@/lib/season.ts";
 
 type Draft = { id: string; updated_at: string; headline: string; posts: { id: string; title: string }; schedules: { status: string }[] };
 
@@ -30,6 +31,8 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     db.from("posts").select("id, title, image_url, published_at, pins(id)").order("published_at", { ascending: false }).limit(1),
   ]);
   const boards = must(await db.from("boards").select("id, name").order("name")) as { id: string; name: string }[];
+  type SP = { id: string; title: string; categories: string[]; peak_months: number[] | null; pins: { id: string; schedules: { status: string; publish_at: string }[] }[] };
+  const season = seasonQueue(must(await db.from("posts").select("id, title, categories, peak_months, pins(id, schedules(status, publish_at))").limit(2000)) as unknown as SP[], today, s.pins_per_post);
   const [overdue, recent] = await Promise.all([
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "scheduled").lt("publish_at", new Date(Date.now() - 15 * 60_000).toISOString()),
     db.from("schedules").select("error").eq("status", "failed").gte("publish_at", new Date(Date.now() - 86_400_000).toISOString()).limit(50),
@@ -164,6 +167,27 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
                 </div>
               </div>
             )) : <p className="muted row" style={{ gap: 8 }}><span className="dot" />Nothing failed.</p>}
+          </section>
+          <section className="card pad stack" aria-labelledby="season-h" style={{ gap: 4 }}>
+            <div className="card-head" style={{ marginBottom: 4 }}>
+              <h2 id="season-h">Coming into season</h2>
+              {season.length > 4 ? <Link className="btn sm ghost" href="/posts?filter=season">All {season.length}<Icon name="right" size={16} /></Link> : null}
+            </div>
+            {season.length ? (
+              <div className="list">
+                {season.slice(0, 4).map(({ post, lead, out }) => (
+                  <div key={post.id} className="listrow" style={{ alignItems: "flex-start" }}>
+                    <span className="grow">
+                      <Link href={`/studio/${post.id}`} style={{ fontWeight: 600, color: "var(--text)", textDecoration: "none" }}>{post.title}</Link><br />
+                      <span className="small muted">Peak {lead.label} · {lead.phase === "now" ? "in season now" : `starts in ${lead.days} days`} · {out ? `${out} ${out === 1 ? "pin" : "pins"} out` : "no pins out"}</span>
+                    </span>
+                    {post.pins.length
+                      ? <Link className="btn sm" href={`/studio/${post.id}`}>Pins</Link>
+                      : <form action={createPinsForPost}><input type="hidden" name="post_id" value={post.id} /><Submit pending="Writing…" className="btn sm">Make pins</Submit></form>}
+                  </div>
+                ))}
+              </div>
+            ) : <p className="small muted">No article peaks in the next {LEAD_DAYS} days, or each already has {s.pins_per_post} pins out. Set an article’s season from <Link href="/posts">Posts</Link>.</p>}
           </section>
           <section className="card pad stack" style={{ gap: 10 }} aria-labelledby="how-h">
             <h2 id="how-h">From article to pin</h2>

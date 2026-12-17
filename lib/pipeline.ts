@@ -1,7 +1,8 @@
 import { db, getSettings, must, type Board, type Pin, type Post, type Schedule, type Template } from "./db.ts";
 import { plan, type Busy, type Placement } from "./distribute.ts";
 import { writeCopy } from "./gemini.ts";
-import { createPin } from "./pinterest.ts";
+import { createPin, pinStats } from "./pinterest.ts";
+import { addDays } from "./time.ts";
 import { pinImageUrl, pinLink } from "./pinimage.ts";
 import { nextAttempt } from "./retry.ts";
 import { failureEmail, sendAlert } from "./alert.ts";
@@ -224,7 +225,33 @@ export async function importPosts() {
 }
 
 /** Cron entry: publish what is due first (so a slow import never delays it), then import. */
+/**
+ * Refreshes Pinterest's figures (last 90 days) on published pins not updated in the last 20 hours, oldest first.
+ * Pins published over 120 days ago keep their last figures. A few per run keeps well inside Pinterest's rate limits.
+ */
+export async function syncResults(limit = 30) {
+  const today = new Date().toISOString().slice(0, 10); // Pinterest's analytics dates are UTC
+  const stale = new Date(Date.now() - 20 * 3_600_000).toISOString();
+  const rows = must(await db.from("schedules").select("id, pinterest_pin_id, published_at").eq("status", "published")
+    .not("pinterest_pin_id", "is", null).gte("published_at", addDays(today, -120))
+    .or(`stats_at.is.null,stats_at.lt.${stale}`).order("stats_at", { ascending: true, nullsFirst: true }).limit(limit)) as { id: string; pinterest_pin_id: string; published_at: string }[];
+  let updated = 0;
+  for (const r of rows) {
+    const start = [r.published_at.slice(0, 10), addDays(today, -89)].sort()[1]; // the later of the two
+    try {
+      must(await db.from("schedules").update({ ...(await pinStats(r.pinterest_pin_id, start, today)), stats_at: new Date().toISOString() }).eq("id", r.id));
+      updated++;
+    } catch (e) {
+      if (/ 429 /.test(String(e))) break; // rate limited: the next run carries on
+      await db.from("schedules").update({ stats_at: new Date().toISOString() }).eq("id", r.id); // a deleted pin: try again tomorrow, not every run
+    }
+  }
+  return { results: updated };
+}
+
 export async function tick() {
   const published = await publishDue();
-  return { ...published, ...(await importPosts()) };
+  // Figures are a nice-to-have: their failure (no migration 0013 yet, sandbox, Pinterest down) never fails the publishing job
+  const results = await syncResults().catch(() => ({ results: 0 }));
+  return { ...published, ...(await importPosts()), ...results };
 }

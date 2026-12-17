@@ -3,24 +3,29 @@ import { Submit } from "@/components/Submit.tsx";
 import { Flash } from "@/components/Flash.tsx";
 import { Icon } from "@/components/Icon.tsx";
 import { db, getSettings, must } from "@/lib/db.ts";
-import { fmt } from "@/lib/time.ts";
+import { fmt, localDate } from "@/lib/time.ts";
+import { lead, peakMonths, pinsOut } from "@/lib/season.ts";
+import { SeasonEdit } from "@/components/SeasonEdit.tsx";
 import { createPinsForPost, syncWordPress } from "@/app/actions.ts";
 
 type Sp = { q?: string; filter?: string; cat?: string; error?: string; ok?: string };
-type P = { id: string; wp_id: number | null; title: string; url: string; image_url: string | null; categories: string[]; published_at: string | null; pins: { id: string; schedules: { status: string }[] }[] };
+type P = { id: string; wp_id: number | null; title: string; url: string; image_url: string | null; categories: string[]; published_at: string | null; peak_months: number[] | null; pins: { id: string; schedules: { status: string; publish_at: string }[] }[] };
 
 export default async function Posts({ searchParams }: { searchParams: Promise<Sp> }) {
   const sp = await searchParams;
   const s = await getSettings();
-  let q = db.from("posts").select("id, wp_id, title, url, image_url, categories, published_at, pins(id, schedules(status))").order("published_at", { ascending: false }).limit(2000); // matches the sync cap (20 pages of 100)
+  let q = db.from("posts").select("id, wp_id, title, url, image_url, categories, published_at, peak_months, pins(id, schedules(status, publish_at))").order("published_at", { ascending: false }).limit(2000); // matches the sync cap (20 pages of 100)
   if (sp.q) q = q.ilike("title", `%${sp.q.replace(/[%_]/g, "")}%`);
   const all = must(await q) as unknown as P[];
+  const today = localDate(new Date(), s.tz);
   const drafts = (p: P) => p.pins.filter((x) => !x.schedules.some((y) => y.status !== "failed")).length;
   const count = (p: P, st: string) => p.pins.flatMap((x) => x.schedules).filter((x) => x.status === st).length;
   const filters: [string | undefined, string, (p: P) => boolean][] = [
     [undefined, "All", () => true],
     ["review", "To review", (p) => drafts(p) > 0],
     ["unpinned", "No pins yet", (p) => !p.pins.length],
+    // Heading into its peak (or in it) and short of pins: the same rule as Today's "Coming into season"
+    ["season", "Coming into season", (p) => !!lead(peakMonths(p), today) && pinsOut(p, today) < s.pins_per_post],
   ];
   const main = (p: P) => (p.wp_id ? p.categories[0] : undefined); // blog posts store their main category first
   const cats = [...new Set(all.map(main).filter((c): c is string => !!c))].sort();
@@ -74,6 +79,7 @@ export default async function Posts({ searchParams }: { searchParams: Promise<Sp
                   </div>
                 </div>
                 <div className="row status">
+                  <SeasonEdit post={p} back={qs(sp.filter)} />
                   {d ? <span className="chip accent">{d} to review</span> : null}
                   {sch ? <span className="chip">{sch} scheduled</span> : null}
                   {pub ? <span className="chip ok">{pub} published</span> : null}

@@ -388,3 +388,20 @@ kbd{font:600 11px/1 var(--font-sans);border:1px solid var(--border);border-radiu
 .kpi.scheduled .v{color:var(--accent)}.kpi.failed .v{color:var(--negative)}
 @media (max-width:900px){.search-key{display:none}}
 @media (max-width:520px){.thumbs .thumb:nth-child(n+2){display:none}}
+.works{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.work-row{position:relative;display:flex;align-items:baseline;gap:12px;padding:6px 0 8px;font-size:14px}
+.work-row .num{font-weight:600}
+.work-bar{position:absolute;left:0;bottom:0;height:2px;border-radius:1px;background:var(--gray-200)}
+.work-row.lead .work-bar{background:var(--accent)}
+@media (max-width:900px){.works{grid-template-columns:1fr}}
+.season{position:relative}
+.season>summary{list-style:none;cursor:pointer}.season>summary::-webkit-details-marker{display:none}
+.season-pop{position:absolute;z-index:30;right:0;top:calc(100% + 6px);width:300px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-box);box-shadow:var(--shadow-float)}
+.season-pop legend{margin-bottom:8px}
+.months{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.month{display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border-radius:8px;font-size:13px;cursor:pointer}
+.month:hover{background:var(--raised)}
+.month:has(input:checked){background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.month input{width:16px;height:16px}
+@media (max-width:700px){.season-pop{position:static;width:auto;margin-top:8px;box-shadow:none}.postlist .status:has(.season[open]){flex-wrap:wrap;margin-left:0;width:100%}.season[open]{flex:1 1 100%;order:1}}
+.season .unset{background:none;border-color:transparent;color:var(--muted);font-weight:400}.season .unset:hover{color:var(--text)}

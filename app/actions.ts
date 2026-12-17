@@ -1,4 +1,5 @@
 "use server";
+import { monthsLabel } from "@/lib/season.ts";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -479,4 +480,16 @@ export async function search(query: string): Promise<Hit[]> {
       .map((p): Hit => ({ kind: "Pin", label: p.title, sub: p.posts.title, href: `/studio/${p.post_id}?pin=${p.id}`, img: pinImagePath(p) })),
     ...must(boards).map((b): Hit => ({ kind: "Board", label: b.name, sub: "Its pins on the calendar", href: `/calendar?board=${b.id}` })),
   ];
+}
+
+/** A post's season: "auto" (guess from its title), "none" (not seasonal) or the ticked months 1-12. */
+export async function setSeason(form: FormData) {
+  const back = str(form, "back", 300);
+  await run(back.startsWith("/") ? back : "/posts", async () => {
+    const mode = str(form, "mode", 10);
+    const months = [...new Set(form.getAll("month").map(Number).filter((m) => Number.isInteger(m) && m >= 1 && m <= 12))].sort((a, b) => a - b);
+    const peak = mode === "auto" ? null : mode === "none" ? [] : months.length ? months : null;
+    must(await db.from("posts").update({ peak_months: peak }).eq("id", str(form, "post_id", 64)));
+    return peak === null ? "Season set to automatic." : peak.length ? `Season saved: ${monthsLabel(peak)}.` : "Marked as not seasonal.";
+  });
 }

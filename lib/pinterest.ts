@@ -103,3 +103,13 @@ export async function createPin(p: { boardId: string; title: string; description
     }),
   });
 }
+
+export type PinStats = { impressions: number; saves: number; pin_clicks: number; outbound_clicks: number };
+
+/** Pinterest's totals for one pin between two UTC dates ('YYYY-MM-DD'; start at most 90 days back). Needs pins:read + boards:read. */
+export async function pinStats(pinId: string, start: string, end: string): Promise<PinStats> {
+  const q = new URLSearchParams({ start_date: start, end_date: end, metric_types: "IMPRESSION,SAVE,PIN_CLICK,OUTBOUND_CLICK" });
+  const json = await api<Record<string, { summary_metrics?: Record<string, number> }>>(`/pins/${encodeURIComponent(pinId)}/analytics?${q}`);
+  const m = Object.values(json)[0]?.summary_metrics ?? {}; // keyed by app type: "all" when not split
+  return { impressions: m.IMPRESSION ?? 0, saves: m.SAVE ?? 0, pin_clicks: m.PIN_CLICK ?? 0, outbound_clicks: m.OUTBOUND_CLICK ?? 0 };
+}
