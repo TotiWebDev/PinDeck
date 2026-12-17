@@ -26,6 +26,35 @@ const schema = {
   required: ["pins", "board_ids"],
 };
 
+/**
+ * Gemini 3 models think before answering, and their default level can take most of a minute.
+ * Pin copy needs little of it; Gemini 2.5 Flash models take a budget of 0 instead.
+ */
+export function thinkingFor(model: string): Record<string, unknown> | undefined {
+  if (/^gemini-(?:[3-9]|\d\d)/.test(model)) return { thinkingLevel: "LOW" };
+  if (/^gemini-2\.5-flash/.test(model)) return { thinkingBudget: 0 };
+  return undefined;
+}
+
+/** One generateContent call, with low thinking; if the model refuses that setting, asked again without it. Logs how long it took. */
+async function generate(contents: unknown, config: Record<string, unknown>) {
+  const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
+  const thinking = thinkingFor(model);
+  const call = (withThinking: boolean) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
+    body: JSON.stringify({ contents, generationConfig: { ...config, ...(withThinking && thinking ? { thinkingConfig: thinking } : {}) } }),
+  });
+  const started = Date.now();
+  let res = await call(true);
+  let json = await res.json();
+  if (res.status === 400 && thinking && /think/i.test(json.error?.message ?? "")) { res = await call(false); json = await res.json(); }
+  console.log(`gemini ${model} ${res.status} in ${Date.now() - started} ms`);
+  if (res.status === 429) throw new Error("Gemini free-tier limit reached; try again later (daily quota resets at midnight Pacific).");
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${json.error?.message ?? "request failed"}`);
+  return (json.candidates?.[0]?.content?.parts?.[0]?.text ?? "") as string;
+}
+
 /** One call per post (not per pin) to stay inside the free tier's daily request limit. */
 /** `hint`: the author's own steer for a rewrite ("more playful"), from Studio. */
 export async function writeCopy(post: Post, boards: Board[], count: number, voice: string, hint = ""): Promise<CopyResult> {
@@ -54,19 +83,7 @@ Categories: ${post.categories.join(", ")}
 Post text (truncated):
 ${post.content_text.slice(0, 12000)}`;
 
-  const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.9 },
-    }),
-  });
-  const json = await res.json();
-  if (res.status === 429) throw new Error("Gemini free-tier limit reached; try again later (daily quota resets at midnight Pacific).");
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${json.error?.message ?? "request failed"}`);
-  const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+  const text = await generate([{ role: "user", parts: [{ text: prompt }] }], { responseMimeType: "application/json", responseSchema: schema, temperature: 0.9 });
   if (!text) throw new Error("Gemini returned no text (blocked or empty response).");
   const out = JSON.parse(text) as CopyResult;
   const valid = new Set(boards.map((b) => b.id));
@@ -84,19 +101,8 @@ export async function describePhoto(image: { data: Buffer; type: string }, title
   const prompt = `Write alt text for this photo, used on a Pinterest pin for the travel article "${title}".
 Describe what is actually visible: place, subject, light, mood. Name the place only if the photo or title makes it clear.
 One or two plain sentences, at most 200 characters. No "image of" or "photo of", no hashtags, no emoji.`;
-  const model = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ inline_data: { mime_type: image.type, data: image.data.toString("base64") } }, { text: prompt }] }],
-      generationConfig: { temperature: 0.4 },
-    }),
-  });
-  const json = await res.json();
-  if (res.status === 429) throw new Error("Gemini free-tier limit reached; try again later (daily quota resets at midnight Pacific).");
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${json.error?.message ?? "request failed"}`);
-  const text = (json.candidates?.[0]?.content?.parts?.[0]?.text ?? "").trim().replace(/^["']|["']$/g, "");
+  const text = (await generate([{ role: "user", parts: [{ inline_data: { mime_type: image.type, data: image.data.toString("base64") } }, { text: prompt }] }], { temperature: 0.4 }))
+    .trim().replace(/^["']|["']$/g, "");
   if (!text) throw new Error("Gemini returned no description for this photo.");
   return text.slice(0, 500);
 }

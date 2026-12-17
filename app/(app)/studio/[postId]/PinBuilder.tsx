@@ -414,7 +414,8 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
             <span><strong>Pin {i + 1}</strong><br />{x.status}</span>
           </Link>
           <button type="submit" form="duppin" name="pin_id" value={x.id} className="rail-del rail-dup" aria-label={`Duplicate pin ${i + 1}`} title="Duplicate with new words"
-            disabled={dupping !== null} aria-busy={dupping === x.id} onClick={(e) => { leave(e); if (!e.defaultPrevented) setDupping(x.id); }}>{dupping === x.id ? "…" : <Icon name="copy" size={14} />}</button>
+            // not `disabled` while busy: disabling the button inside its own click cancels the submit; a second click is just ignored
+            aria-disabled={dupping !== null} aria-busy={dupping === x.id} onClick={(e) => { if (dupping !== null) { e.preventDefault(); return; } leave(e); if (!e.defaultPrevented) setDupping(x.id); }}>{dupping === x.id ? "…" : <Icon name="copy" size={14} />}</button>
           {x.status === "Draft" ? <button type="submit" form="delpin" name="pin_id" value={x.id} className="rail-del" aria-label={`Delete pin ${i + 1}`} title="Delete this pin"
             onClick={(e) => del(e, x.id === p.pin.id)}><Icon name="trash" size={14} /></button> : null}
           </div>); };
