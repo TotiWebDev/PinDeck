@@ -9,3 +9,13 @@ test("pin copy asks Gemini 3 for low thinking and 2.5 Flash for none; other mode
   assert.equal(thinkingFor("gemini-2.5-pro"), undefined);
   assert.equal(thinkingFor("gemini-2.0-flash"), undefined);
 });
+
+test("Gemini reads the title, meta description and only the first 500 words", async () => {
+  const { postBrief } = await import("./gemini.ts");
+  const text = Array.from({ length: 800 }, (_, i) => `w${i}`).join(" ");
+  const brief = postBrief({ title: "Kandy", url: "https://b.example/kandy", categories: ["Sri Lanka"], excerpt: "Temples and tea.", content_text: text });
+  assert.match(brief, /Meta description: Temples and tea\./);
+  assert.match(brief, /first 500 words of 800/);
+  assert.ok(brief.includes("w499") && !brief.includes("w500"));
+  assert.doesNotMatch(postBrief({ title: "T", url: "u", categories: [], excerpt: "", content_text: "short" }), /Meta description/);
+});

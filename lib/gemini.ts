@@ -55,6 +55,19 @@ async function generate(contents: unknown, config: Record<string, unknown>) {
   return (json.candidates?.[0]?.content?.parts?.[0]?.text ?? "") as string;
 }
 
+/** What Gemini reads about a post: title, link, categories, meta description and the opening 500 words (less to read, faster answers). */
+export function postBrief(post: Pick<Post, "title" | "url" | "categories" | "excerpt" | "content_text">) {
+  const words = (post.content_text ?? "").split(/\s+/).filter(Boolean);
+  return [
+    `Post title: ${post.title}`,
+    `Post URL: ${post.url}`,
+    `Categories: ${post.categories.join(", ")}`,
+    post.excerpt ? `Meta description: ${post.excerpt}` : "",
+    `Opening of the post (first 500 words${words.length > 500 ? ` of ${words.length}` : ""}):`,
+    words.slice(0, 500).join(" "),
+  ].filter(Boolean).join("\n");
+}
+
 /** One call per post (not per pin) to stay inside the free tier's daily request limit. */
 /** `hint`: the author's own steer for a rewrite ("more playful"), from Studio. */
 export async function writeCopy(post: Post, boards: Board[], count: number, voice: string, hint = ""): Promise<CopyResult> {
@@ -65,7 +78,7 @@ Write ${count} different pin variations for the post below. Each variation must 
 Descriptions (Pinterest search reads them, so they carry the SEO):
 - Write as the authors, Toti and Ale, in "we" for what they did together ("We stayed...", "we loved..."). Speak to the reader as "you".
 - Put the main keyword (place + topic, e.g. "Vijitt Resort Phuket review") in the first sentence, and 1-2 natural variations later.
-- Only mention experiences, opinions and details that are in the post text. Never invent any.
+- Only mention experiences, opinions and details that are in the post details below. Never invent any.
 - Contractions, British English, warm and direct, like telling a friend. Medium sentences, no semicolons, no em dashes.
 - 2-3 emojis that fit the content (e.g. 🌴 🏝️ ✈️), placed inside or at the end of sentences, never stacked.
 - End with a new line of 3-5 relevant hashtags, specific to general (e.g. #Phuket #ThailandTravel #TravelTips). These are required.
@@ -77,11 +90,7 @@ Then pick up to ${count} boards from the list that fit the post best.
 Boards (id: name — description):
 ${boards.map((b) => `${b.id}: ${b.name} — ${b.description}`).join("\n")}
 
-Post title: ${post.title}
-Post URL: ${post.url}
-Categories: ${post.categories.join(", ")}
-Post text (truncated):
-${post.content_text.slice(0, 12000)}`;
+${postBrief(post)}`;
 
   const text = await generate([{ role: "user", parts: [{ text: prompt }] }], { responseMimeType: "application/json", responseSchema: schema, temperature: 0.9 });
   if (!text) throw new Error("Gemini returned no text (blocked or empty response).");
