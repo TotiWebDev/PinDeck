@@ -11,8 +11,10 @@ const RULES: [RegExp, number[]][] = [
   [/\b(christmas|xmas|advent|festive)\b/, [11, 12]],
   [/\b(new year'?s?|hatsumode|nye)\b/, [12, 1]],
   [/\b(winter|ski(ing)?|snow festival|snow monkeys?)\b/, [12, 1, 2]],
-  [/\bspring(time)?\b(?!s)/, [3, 4, 5]],
-  [/\b(summer|beach(es)?)\b/, [6, 7, 8]],
+  // Spring only in a season phrase: "hot spring" and "secret spring" are places, not seasons
+  [/\b(springtime|(in|this|late|early) spring|spring (in|break|holidays?|trips?|travel|itinerary))\b/, [3, 4, 5]],
+  // Not "beach": tropical beaches peak in each country's dry season, not the European summer
+  [/\bsummer\b/, [6, 7, 8]],
   [/\b(halloween)\b/, [10]],
   [/\b(oktoberfest)\b/, [9, 10]],
   [/\b(easter)\b/, [3, 4]],

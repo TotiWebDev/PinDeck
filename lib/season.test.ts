@@ -12,6 +12,9 @@ test("guesses months from title and categories", () => {
 
 test("does not misread look-alike words", () => {
   assert.deepEqual(guessMonths("The best hot springs near Tokyo"), []);
+  assert.deepEqual(guessMonths("Sai Ngam Hot Spring Pai: The Secret Spring Locals Actually Use"), []);
+  assert.deepEqual(guessMonths("Best Beaches in Mirissa: 7 Secret Spots We Explored Firsthand"), []);
+  assert.deepEqual(guessMonths("Amsterdam in spring: tulips without the crowds"), [3, 4, 5]);
   assert.deepEqual(guessMonths("Onsen etiquette: what you may and may not do"), []);
   assert.deepEqual(guessMonths("Fallen Angels bar, Lisbon"), []);
 });
