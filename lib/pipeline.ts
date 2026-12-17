@@ -239,11 +239,12 @@ export async function syncResults(limit = 30) {
   for (const r of rows) {
     const start = [r.published_at.slice(0, 10), addDays(today, -89)].sort()[1]; // the later of the two
     try {
-      must(await db.from("schedules").update({ ...(await pinStats(r.pinterest_pin_id, start, today)), stats_at: new Date().toISOString() }).eq("id", r.id));
+      must(await db.from("schedules").update({ ...(await pinStats(r.pinterest_pin_id, start, today)), stats_at: new Date().toISOString(), stats_error: null }).eq("id", r.id));
       updated++;
     } catch (e) {
       if (/ 429 /.test(String(e))) break; // rate limited: the next run carries on
-      await db.from("schedules").update({ stats_at: new Date().toISOString() }).eq("id", r.id); // a deleted pin: try again tomorrow, not every run
+      // a deleted pin or a refusal: try again tomorrow, not every run; the reason shows on History
+      await db.from("schedules").update({ stats_at: new Date().toISOString(), stats_error: (e instanceof Error ? e.message : String(e)).slice(0, 300) }).eq("id", r.id);
     }
   }
   return { results: updated };

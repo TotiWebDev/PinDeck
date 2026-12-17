@@ -31,6 +31,9 @@ export default async function History({ searchParams }: { searchParams: Promise<
     ["Pin designs", groupBy(measured, (r) => r.pins?.templates?.name ?? "Own layout")],
     ["Time posted", groupBy(measured, (r) => `${fmt(r.publish_at, s.tz, { hour: "2-digit", hourCycle: "h23" })}:00`)],
   ];
+  // Pinterest's latest refusal of figures, and how many pins it applies to (empty until migration 0014 runs)
+  const refused = (await db.from("schedules").select("stats_error", { count: "exact" }).eq("status", "published").not("stats_error", "is", null).order("stats_at", { ascending: false }).limit(1));
+  const refusal = refused.data?.[0]?.stats_error as string | undefined;
   const boards = must(await db.from("boards").select("id, name").order("name")) as { id: string; name: string }[];
   const today = localDate(new Date(), s.tz), back = f ? `/history?f=${f}` : "/history";
   const total = (await db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "published")).count ?? 0;
@@ -55,6 +58,12 @@ export default async function History({ searchParams }: { searchParams: Promise<
           <h2 id="results-h">Pin results</h2>
           <span className="small muted">{t.pins ? `Pinterest figures over each pin’s last 90 days · updated ${fmt(updated, s.tz)}` : "No figures yet"}</span>
         </div>
+        {refusal ? (
+          <div className="notice" role="status">
+            <strong>Pinterest refused the figures for {refused.count} {refused.count === 1 ? "pin" : "pins"}.</strong> Its answer: “{refusal}”
+            {/sandbox/i.test(refusal) ? " Your app uses Pinterest’s sandbox (Trial access), which has no figures for real pins: ask Pinterest for Standard access, then remove PINTEREST_API_BASE in Vercel." : / 40[13] /.test(refusal) ? " Reconnecting Pinterest in Settings renews the app’s permissions." : ""} The app asks again once a day.
+          </div>
+        ) : null}
         {t.pins ? (
           <>
             <div className="kpis" aria-label="Totals">
