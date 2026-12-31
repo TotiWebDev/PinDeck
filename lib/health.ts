@@ -30,11 +30,11 @@ export function healthIssues(s: Settings & { last_tick_at?: string | null; last_
 
   if (o.overdue) out.push({
     level: "bad", href: "/history", action: "See history",
-    text: `${o.overdue} ${o.overdue === 1 ? "pin is" : "pins are"} overdue: the publishing job ${s.last_tick_at ? `last ran ${o.fmt(s.last_tick_at)}` : "hasn’t run"}. Check the cron job that calls /api/cron/tick every 5 minutes.`,
+    text: `${o.overdue} ${o.overdue === 1 ? "pin is" : "pins are"} overdue: the publishing job ${s.last_tick_at ? `last ran ${o.fmt(s.last_tick_at)}` : "hasn’t run"}. Check the Supabase cron jobs that call /api/cron/tick at the posting times.`,
   });
   if (s.last_tick_error) out.push({ level: "bad", text: `The last publishing run failed: “${s.last_tick_error}”.`, href: "/history", action: "See history" });
 
-  if (o.wpUrl && (!s.wp_last_sync || now - Date.parse(s.wp_last_sync) > 6 * 3_600_000))
+  if (o.wpUrl && (!s.wp_last_sync || now - Date.parse(s.wp_last_sync) > 8 * 3_600_000))
     out.push({ level: "warn", text: `Your blog hasn’t synced ${s.wp_last_sync ? `since ${o.fmt(s.wp_last_sync)}` : "yet"}: new posts won’t show up.`, href: "/posts", action: "Sync now" });
 
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "bad" ? -1 : 1));

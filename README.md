@@ -12,7 +12,7 @@ WordPress post ─▶ Gemini writes N pin variations ─▶ rendered on your tem
       ─▶ spread over your daily time slots ─▶ published by the cron ─▶ logged in History
 ```
 
-- **Auto-draft** (Settings): new WordPress posts are found within 5 minutes and their pins are drafted. You review them in Studio and tick each pin to schedule; nothing is published without that step (Pinterest's developer guidelines require the user to choose each pin).
+- **Auto-draft** (Settings): new WordPress posts are found at the next publishing run (5 a day) and their pins are drafted. You review them in Studio and tick each pin to schedule; nothing is published without that step (Pinterest's developer guidelines require the user to choose each pin).
 - **Create pins** (sidebar button), in four steps: 1. add articles, by pasting up to 20 links or picking a blog post (each page's title, text and every photo in it are read); 2. in the pin builder, drag, resize and restyle every part of the pin (text size, font, colours, shapes, photos from the article or your own upload) and check the words; 3. choose boards (suggested ones are marked) and when; 4. add the pins to the schedule.
 - **Rules** the scheduler always follows: a daily cap, a per-board daily cap, one pin per time slot, pins of the same post N days apart, and never the same post twice on one board.
 - **Failures** are retried 3 times (15 and 30 min apart). After that they show on Today and in History with Pinterest's error and a Retry button.
@@ -33,7 +33,7 @@ Next.js 16 (App Router, server actions) · Supabase Postgres + Storage · Gemini
    npm run dev
    ```
 4. **Deploy** to Vercel with the same environment variables, and set `APP_URL` to the deployed URL.
-5. **Cron.** Edit and run `supabase/cron.sql`. It calls `/api/cron/tick` every 5 minutes.
+5. **Cron.** Edit and run `supabase/cron.sql`. It calls `/api/cron/tick` a minute after each posting time and once at night; change the times there if you change the posting times in Settings.
 6. **Pinterest app.** Create the app at developers.pinterest.com:
    - Redirect URI: `https://YOUR-APP/api/pinterest/callback`, exactly as `APP_URL` spells it (same `https`, same `www` or not, no trailing slash). Pinterest refuses a redirect URI that redirects anywhere else, and Vercel redirects between the `www` and bare domain.
    - App name: at least 3 Latin letters or digits, and no "Pinterest" ("Boardcast Studio" is fine).

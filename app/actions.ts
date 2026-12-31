@@ -382,7 +382,7 @@ export async function publishNow(form: FormData) {
       .eq("id", id).in("status", ["scheduled", "failed"]));
     await publishDue();
     const r = must(await db.from("schedules").select("status, error").eq("id", id).single());
-    if (r.status !== "published") throw new Error(r.error ? `Not published: ${r.error}` : "Not published yet; it will go out within 5 minutes.");
+    if (r.status !== "published") throw new Error(r.error ? `Not published: ${r.error}` : "Not published yet; it will go out at the next publishing run (a minute after each posting time).");
     return "Published to Pinterest.";
   });
 }
