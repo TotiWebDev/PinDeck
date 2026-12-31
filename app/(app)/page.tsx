@@ -8,7 +8,7 @@ import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { createPinsForPost, retry, retryAll } from "@/app/actions.ts";
 import { ITEM_SEL as SEL, toItem, type ItemRow as Row } from "@/lib/pinitem.ts";
 import { PinButton } from "@/components/PinDialog.tsx";
-import { healthIssues } from "@/lib/health.ts";
+import { healthIssues, overdueBefore } from "@/lib/health.ts";
 import { LEAD_DAYS, seasonQueue } from "@/lib/season.ts";
 
 type Draft = { id: string; updated_at: string; headline: string; posts: { id: string; title: string }; schedules: { status: string }[] };
@@ -33,7 +33,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     db.from("posts").select("id, title, image_url, published_at, pins(id)").order("published_at", { ascending: false }).limit(1),
     db.from("boards").select("id, name").order("name"),
     db.from("posts").select("id, title, categories, peak_months, pins(id, schedules(status, publish_at))").limit(2000),
-    db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "scheduled").lt("publish_at", new Date(Date.now() - 7 * 3_600_000).toISOString()) /* the job runs at the posting slots and 03:00 UTC: the longest gap is 6.5 h */,
+    db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "scheduled").lt("publish_at", overdueBefore(s.last_tick_at)),
     db.from("schedules").select("error").eq("status", "failed").gte("publish_at", new Date(Date.now() - 86_400_000).toISOString()).limit(50),
   ]);
   const boards = must(boardsRes) as { id: string; name: string }[];

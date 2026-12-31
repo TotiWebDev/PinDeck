@@ -42,14 +42,14 @@ let seen: { at: number; rows: Promise<{ data: unknown; error: { message: string 
 /** Drops the cached logins, after this server changes one. */
 export const forgetAccounts = () => { seen = undefined; };
 
-/** Saved logins, else the Vercel one. Fails closed on database errors, except while migration 0007 has not run. */
+/** Saved logins, else the Vercel one. Fails closed on database errors. */
 export async function accounts(): Promise<Login[]> {
   // Every request checks the session (proxy, then each action): reuse the logins for 30 s instead of a database trip each time.
   // shortcut: another server instance still accepts a removed login or old password for up to 30 s, drop the cache if that matters
   if (!seen || Date.now() - seen.at > 30_000) seen = { at: Date.now(), rows: Promise.resolve(db.from("logins").select("*").order("created_at")) };
   const r = await seen.rows;
   if (r.error) seen = undefined; // retry a failed read next time
-  if (r.error && !/logins/.test(r.error.message)) throw new Error(r.error.message);
+  if (r.error) throw new Error(r.error.message);
   const rows = (r.data ?? []) as Login[], env = envLogin();
   return rows.length ? rows : env ? [env] : [];
 }

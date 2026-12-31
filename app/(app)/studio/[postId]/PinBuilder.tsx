@@ -262,7 +262,7 @@ function Editor(p: Props & { onSwitch: (id: string) => void; onBrand: (b: string
   const setColour = (c: string) => b?.kind === "panel" ? change({ fill: withAlpha(c, alpha(b.fill)) }) : change({ color: c });
   const saveBrand = async () => {
     const c = hex(b?.kind === "panel" ? b.fill : b?.color);
-    try { p.onBrand(await addBrandColor(c)); } catch { alert("Could not save the colour. Is migration 0006 applied?"); }
+    try { p.onBrand(await addBrandColor(c)); } catch { alert("Could not save the colour. Try again."); }
   };
   const [busy, setBusy] = useState<"" | "template" | "alt">("");
   const saveTemplate = async () => {

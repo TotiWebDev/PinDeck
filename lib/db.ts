@@ -12,7 +12,7 @@ export type Settings = {
   autopilot: boolean; voice: string; pinterest_username: string | null;
   pinterest_access_token: string | null; pinterest_refresh_token: string | null;
   pinterest_token_expires_at: string | null; wp_last_sync: string | null;
-  brand_colors?: string[] | null; // missing until migration 0006 runs
+  brand_colors: string[] | null; last_tick_at: string | null; last_tick_error: string | null;
 };
 export type Board = { id: string; pinterest_id: string; name: string; description: string; active: boolean; priority: number; daily_cap: number; categories: string[] };
 export type Box = {

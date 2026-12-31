@@ -31,9 +31,8 @@ async function tokenRequest(body: Record<string, string>) {
     pinterest_access_token: json.access_token,
     ...(json.refresh_token ? { pinterest_refresh_token: json.refresh_token } : {}),
     pinterest_token_expires_at: new Date(Date.now() + json.expires_in * 1000).toISOString(),
+    ...(json.refresh_token_expires_in ? { pinterest_refresh_expires_at: new Date(Date.now() + json.refresh_token_expires_in * 1000).toISOString() } : {}),
   }).eq("id", 1);
-  // Separate write: it fails harmlessly until migration 0011 adds the column
-  if (json.refresh_token_expires_in) await db.from("settings").update({ pinterest_refresh_expires_at: new Date(Date.now() + json.refresh_token_expires_in * 1000).toISOString() }).eq("id", 1);
   return json.access_token as string;
 }
 

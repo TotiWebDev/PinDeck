@@ -261,7 +261,7 @@ export async function syncResults(limit = 30) {
 
 export async function tick() {
   const published = await publishDue();
-  // Figures are a nice-to-have: their failure (no migration 0013 yet, sandbox, Pinterest down) never fails the publishing job
+  // Figures are a nice-to-have: their failure (sandbox, Pinterest down) never fails the publishing job
   const results = await syncResults().catch(() => ({ results: 0 }));
   return { ...published, ...(await importPosts()), ...results };
 }
