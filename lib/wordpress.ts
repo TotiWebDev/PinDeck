@@ -14,7 +14,7 @@ async function wp(base: string, path: string) {
  * The article text and photos are read later, when pins are made (makePins).
  * Returns posts not seen before, so back-dated or late posts are not missed.
  */
-export async function syncPosts(): Promise<Post[]> {
+export async function syncPosts(): Promise<Pick<Post, "id" | "wp_id" | "title">[]> {
   const base = process.env.WP_URL!.replace(/\/$/, "");
   const list = (await wp(base, "categories?per_page=100&_fields=id,name,parent")).json as { id: number; name: string; parent: number }[];
   const byId = new Map(list.map((c) => [c.id, c]));
@@ -36,6 +36,7 @@ export async function syncPosts(): Promise<Post[]> {
     must(await db.from("posts").update({ wp_id: rows.find((x) => x.url === r.url)!.wp_id }).eq("id", r.id));
   }
   const existing = new Set(must(await db.from("posts").select("wp_id").not("wp_id", "is", null)).map((r) => r.wp_id));
-  const saved = must(await db.from("posts").upsert(rows, { onConflict: "wp_id" }).select("*")) as Post[];
+  // Only the columns callers use: select("*") sent every article's text back on each 5-minute run (~2.6 MB, most of Supabase egress)
+  const saved = must(await db.from("posts").upsert(rows, { onConflict: "wp_id" }).select("id, wp_id, title")) as Pick<Post, "id" | "wp_id" | "title">[];
   return saved.filter((p) => !existing.has(p.wp_id));
 }

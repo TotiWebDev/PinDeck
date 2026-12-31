@@ -6,7 +6,7 @@ import { sendAlert } from "@/lib/alert.ts";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-// Call every 5 minutes with header "Authorization: Bearer <CRON_SECRET>" (Supabase pg_cron, Vercel Cron or any pinger).
+// Called by Supabase pg_cron a minute after each posting slot and at 03:00 UTC (supabase/cron.sql), with header "Authorization: Bearer <CRON_SECRET>" (Supabase pg_cron, Vercel Cron or any pinger).
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !safeEqual(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) return new Response("Unauthorized", { status: 401 });
@@ -19,8 +19,8 @@ export async function GET(req: Request) {
     const error = e instanceof Error ? e.message : String(e);
     const before = (await getSettings().catch(() => null)) as { last_tick_error?: string | null } | null;
     await db.from("settings").update({ last_tick_at: new Date().toISOString(), last_tick_error: error }).eq("id", 1);
-    // One email when the job starts failing (or fails differently), not one every 5 minutes
-    if (before && before.last_tick_error !== error) await sendAlert("the publishing job failed", `The job that publishes pins and syncs your blog failed:\n\n${error}\n\nIt runs again in 5 minutes. ${process.env.APP_URL ?? ""}`);
+    // One email when the job starts failing (or fails differently), not one every run
+    if (before && before.last_tick_error !== error) await sendAlert("the publishing job failed", `The job that publishes pins and syncs your blog failed:\n\n${error}\n\nIt runs again at the next posting time. ${process.env.APP_URL ?? ""}`);
     return Response.json({ error }, { status: 500 });
   }
 }
