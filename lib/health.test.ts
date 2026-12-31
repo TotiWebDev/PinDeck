@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { healthIssues } from "./health.ts";
+import { healthIssues, overdueBefore } from "./health.ts";
 import { failureEmail } from "./alert.ts";
 import type { Settings } from "./db.ts";
 
@@ -34,4 +34,11 @@ test("failure email lists each pin and links to failed pins", () => {
   assert.equal(m.subject, "2 pins could not be published");
   assert.match(m.text, /• Kyoto \(board: Japan\)\n  Board not found/);
   assert.match(m.text, /https:\/\/app\/history\?f=failed/);
+});
+
+test("overdue: due before the last run (2 min margin), or a day ago when the job stopped", () => {
+  const now = Date.parse("2026-12-31T14:00:00Z");
+  assert.equal(overdueBefore("2026-12-31T12:31:30Z", now), "2026-12-31T12:29:30.000Z"); // a pin at 12:30 that the 12:31 run left
+  assert.equal(overdueBefore("2026-12-20T08:01:00Z", now), "2026-12-30T14:00:00.000Z"); // job dead for days: anything due over a day ago
+  assert.equal(overdueBefore(null, now), "2026-12-30T14:00:00.000Z");
 });

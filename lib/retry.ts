@@ -1,4 +1,4 @@
-/** After a failed publish: 3 tries, 15 then 30 minutes apart, then it waits for a manual retry. */
+/** After a failed publish: 3 tries, at least 15 then 30 minutes apart (the next publishing run after that), then it waits for a manual retry. */
 export function nextAttempt(attempts: number, now: Date) {
   const n = attempts + 1;
   return n < 3

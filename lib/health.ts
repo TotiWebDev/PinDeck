@@ -7,8 +7,15 @@ const DAY = 86_400_000;
 const AUTH = /\b40[13]\b|token|not connected|unauthori[sz]ed/i;
 const LIMIT = /\b429\b|rate.?limit|too many requests/i;
 
+/**
+ * Pins due before this are overdue: a publishing run has been since (2 min margin for the run's own length), or none for a day.
+ * Runs only happen at the posting times, so a pin waiting between them for the next run is not overdue.
+ */
+export const overdueBefore = (lastRun: string | null, now = Date.now()) =>
+  new Date(Math.max(lastRun ? Date.parse(lastRun) - 2 * 60_000 : 0, now - DAY)).toISOString();
+
 /** What is wrong with the connections, worst first. Pure: the page passes in what it read. */
-export function healthIssues(s: Settings & { last_tick_at?: string | null; last_tick_error?: string | null; pinterest_refresh_expires_at?: string | null },
+export function healthIssues(s: Settings & { pinterest_refresh_expires_at?: string | null },
   o: { now: Date; envToken: boolean; wpUrl: boolean; overdue: number; recentFailures: Failure[]; fmt: (iso: string) => string }): Issue[] {
   const out: Issue[] = [];
   const now = o.now.getTime();

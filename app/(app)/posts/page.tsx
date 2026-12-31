@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Submit } from "@/components/Submit.tsx";
 import { Flash } from "@/components/Flash.tsx";
 import { Icon } from "@/components/Icon.tsx";
-import { db, getSettings, must } from "@/lib/db.ts";
+import { allRows, db, getSettings, must } from "@/lib/db.ts";
 import { fmt, localDate } from "@/lib/time.ts";
 import { lead, peakMonths, pinsOut } from "@/lib/season.ts";
 import { SeasonEdit } from "@/components/SeasonEdit.tsx";
@@ -15,8 +15,11 @@ type P = { id: string; wp_id: number | null; title: string; url: string; image_u
 
 export default async function Posts({ searchParams }: { searchParams: Promise<Sp> }) {
   const sp = await searchParams;
-  let q = db.from("posts").select("id, wp_id, title, url, image_url, categories, published_at, peak_months, pins(id, schedules(status, publish_at))").order("published_at", { ascending: false }).limit(2000); // matches the sync cap (20 pages of 100)
-  if (sp.q) q = q.ilike("title", `%${sp.q.replace(/[%_]/g, "")}%`);
+  const q = allRows((from, to) => {
+    let r = db.from("posts").select("id, wp_id, title, url, image_url, categories, published_at, peak_months, pins(id, schedules(status, publish_at))").order("published_at", { ascending: false }).order("id");
+    if (sp.q) r = r.ilike("title", `%${sp.q.replace(/[%_]/g, "")}%`);
+    return r.range(from, to);
+  });
   const [s, res] = await Promise.all([getSettings(), q]);
   const all = must(res) as unknown as P[];
   const today = localDate(new Date(), s.tz);

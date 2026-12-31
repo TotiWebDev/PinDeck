@@ -39,4 +39,5 @@ test("two overlapping publish runs post a due pin once", async () => {
   assert.equal(posted, 1, "the pin went to Pinterest once");
   assert.equal(a.ok + b.ok, 1);
   assert.equal(row.status, "published");
+  assert.notEqual(row.publish_at, "2026-01-01T00:00:00Z", "claiming sets publish_at to now, so the interrupted sweep counts from the claim");
 });

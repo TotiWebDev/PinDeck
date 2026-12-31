@@ -1,4 +1,5 @@
 {
   "regions": ["dub1"],
-  "git": { "deploymentEnabled": { "claude/**": false } }
+  "git": { "deploymentEnabled": { "claude/**": false } },
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)*.md' ':(exclude)docs' ':(exclude)supabase' ':(exclude)scripts' ':(exclude)**/*.test.ts'"
 }

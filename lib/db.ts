@@ -12,7 +12,7 @@ export type Settings = {
   autopilot: boolean; voice: string; pinterest_username: string | null;
   pinterest_access_token: string | null; pinterest_refresh_token: string | null;
   pinterest_token_expires_at: string | null; wp_last_sync: string | null;
-  brand_colors?: string[] | null; // missing until migration 0006 runs
+  brand_colors: string[] | null; last_tick_at: string | null; last_tick_error: string | null;
 };
 export type Board = { id: string; pinterest_id: string; name: string; description: string; active: boolean; priority: number; daily_cap: number; categories: string[] };
 export type Box = {
@@ -34,6 +34,20 @@ export function must<T>(r: { data: T; error: { message: string } | null }): NonN
   if (r.error) throw new Error(r.error.message);
   // data is null for writes without .select(); .single() reads already error when the row is missing
   return r.data as NonNullable<T>;
+}
+
+/**
+ * Every row of a query: Supabase's API returns at most 1,000 rows per request, so read 1,000 at a time until a short page.
+ * `query(from, to)` must end in .range(from, to) after an order that is stable (end with "id").
+ */
+export async function allRows<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>, size = 1000) {
+  const data: T[] = [];
+  for (let from = 0; ; from += size) {
+    const r = await query(from, from + size - 1);
+    if (r.error) return { data, error: r.error };
+    data.push(...(r.data ?? []));
+    if ((r.data ?? []).length < size) return { data, error: null };
+  }
 }
 
 // cache(): the layout and the page both ask for settings; one query per request serves both
