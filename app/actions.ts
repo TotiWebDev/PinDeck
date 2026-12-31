@@ -224,8 +224,7 @@ export async function savePin(form: FormData): Promise<{ error?: string; stamp?:
       // Photos picked from other articles: allowed only if some article really has them (the renderer fetches every src)
       const foreign = Array.isArray(list) ? list.map((b) => b?.src).filter((u): u is string => typeof u === "string" && !allowed.includes(u)) : [];
       if (foreign.length) {
-        const known = new Set(must(await db.from("posts").select("images, image_url")).flatMap((p) => [p.image_url, ...(p.images ?? [])]));
-        allowed.push(...foreign.filter((u) => known.has(u)));
+        allowed.push(...await knownPhotos(foreign));
       }
       boxes = cleanBoxes(list, allowed);
     }
@@ -294,12 +293,22 @@ export async function saveAsTemplate(name: string, layout: string, from: string)
   } catch (e) { return failed(e); }
 }
 
+/** The given photo URLs that some article has. Reads only the matching posts, not every post's photo list (~250 KB). */
+async function knownPhotos(urls: string[]): Promise<string[]> {
+  const arr = `{${urls.map((u) => JSON.stringify(u)).join(",")}}`; // a quoted Postgres array literal, so commas or braces in a URL can't break the filter
+  const [byMain, byList] = await Promise.all([
+    db.from("posts").select("image_url").in("image_url", urls),
+    db.from("posts").select("images").overlaps("images", arr),
+  ]);
+  const found = new Set([...must(byMain).map((p) => p.image_url as string), ...must(byList).flatMap((p) => (p.images ?? []) as string[])]);
+  return urls.filter((u) => found.has(u));
+}
+
 /** Studio "Write from photo": Gemini describes the photo. Only photos of known articles, since the server fetches them. */
 export async function altFromPhoto(postId: string, photo: string): Promise<{ text?: string; error?: string }> {
   await guard();
   try {
-    const known = must(await db.from("posts").select("images, image_url")).some((p) => p.image_url === photo || (p.images ?? []).includes(photo));
-    if (!known) throw new Error("Save the pin first, then write the alt text from its photo.");
+    if (!(await knownPhotos([photo])).length) throw new Error("Save the pin first, then write the alt text from its photo.");
     const post = must(await db.from("posts").select("title").eq("id", postId).single());
     const r = await fetch(photo);
     if (!r.ok) throw new Error(`Could not load the photo (${r.status}).`);

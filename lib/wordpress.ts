@@ -36,7 +36,9 @@ export async function syncPosts(): Promise<Pick<Post, "id" | "wp_id" | "title">[
     must(await db.from("posts").update({ wp_id: rows.find((x) => x.url === r.url)!.wp_id }).eq("id", r.id));
   }
   const existing = new Set(must(await db.from("posts").select("wp_id").not("wp_id", "is", null)).map((r) => r.wp_id));
-  // Only the columns callers use: select("*") sent every article's text back on each 5-minute run (~2.6 MB, most of Supabase egress)
-  const saved = must(await db.from("posts").upsert(rows, { onConflict: "wp_id" }).select("id, wp_id, title")) as Pick<Post, "id" | "wp_id" | "title">[];
-  return saved.filter((p) => !existing.has(p.wp_id));
+  // Nothing comes back from the upsert (select("*") once sent every article's text on each run); only new posts are read
+  must(await db.from("posts").upsert(rows, { onConflict: "wp_id" }));
+  const fresh = rows.map((r) => r.wp_id).filter((id) => !existing.has(id));
+  if (!fresh.length) return [];
+  return must(await db.from("posts").select("id, wp_id, title").in("wp_id", fresh)) as Pick<Post, "id" | "wp_id" | "title">[];
 }
