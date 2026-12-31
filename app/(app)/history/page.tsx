@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Submit } from "@/components/Submit.tsx";
-import { pinImagePath } from "@/lib/pinimage.ts";
+import { pinImagePath, thumbOf } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { fmt, localDate } from "@/lib/time.ts";
 import { groupBy, totals, winners, type Group } from "@/lib/results.ts";
@@ -100,7 +100,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
               <div className="row between"><h3 id="winners-h">Worth pinning again</h3><span className="small muted">most visits, not already scheduled again</span></div>
               {best.length ? <div className="list">{best.map(({ row, clicks, boards: n }) => (
                 <div key={row.pin_id} className="listrow" style={{ alignItems: "flex-start" }}>
-                  {row.pins ? <img className="thumb" src={pinImagePath(row.pins)} alt="" /> : null}
+                  {row.pins ? <img className="thumb" src={thumbOf(pinImagePath(row.pins))} alt="" loading="lazy" decoding="async" /> : null}
                   <div className="grow stack" style={{ gap: 6 }}>
                     <span><strong>{row.pins?.title}</strong><br /><span className="small muted">{clicks.toLocaleString("en-GB")} visits from {n} {n === 1 ? "board" : "boards"}</span></span>
                     <details>
@@ -142,7 +142,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
               <tr key={r.id}>
                 {bulk ? <td><input type="checkbox" name="ids" value={r.id} form="bulk" aria-label={`Tick ${r.pins.title}`} /></td> : null}
                 <td className="num" style={{ textAlign: "left", whiteSpace: "nowrap" }}>{fmt(r.published_at ?? r.publish_at, s.tz)}</td>
-                <td><div className="row" style={{ flexWrap: "nowrap" }}><img className="thumb" style={{ width: 32 }} src={pinImagePath(r.pins)} alt="" /><PinButton className="pin-open link" it={toItem(r, s.tz)} boards={boards} back={back} today={today}>{r.pins.title}</PinButton></div></td>
+                <td><div className="row" style={{ flexWrap: "nowrap" }}><img className="thumb" style={{ width: 32 }} src={thumbOf(pinImagePath(r.pins))} alt="" loading="lazy" decoding="async" /><PinButton className="pin-open link" it={toItem(r, s.tz)} boards={boards} back={back} today={today}>{r.pins.title}</PinButton></div></td>
                 <td>{r.boards.name}</td>
                 <td className="muted">{new URL(r.pins.posts.url).pathname}</td>
                 <td><span className={`tag ${r.status}`}>{r.status}</span>{r.error ? <span className="small" style={{ color: "var(--status-failed-ink)", marginLeft: 8 }}>{r.error}</span> : null}</td>

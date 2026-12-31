@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Submit } from "@/components/Submit.tsx";
 import { Flash } from "@/components/Flash.tsx";
 import { Icon } from "@/components/Icon.tsx";
-import { pinImagePath } from "@/lib/pinimage.ts";
+import { pinImagePath, thumbOf } from "@/lib/pinimage.ts";
 import { allRows, db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { createPinsForPost, retry, retryAll } from "@/app/actions.ts";
@@ -122,7 +122,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
                 {[...byPost].slice(0, 4).map(([id, p]) => (
                   <div key={id} className="listrow">
                     <div className="row thumbs" style={{ gap: 6, flexWrap: "nowrap", flex: "none" }}>
-                      {p.pins.slice(0, 3).map((d) => <img key={d.id} className="thumb" src={pinImagePath(d)} alt="" />)}
+                      {p.pins.slice(0, 3).map((d) => <img key={d.id} className="thumb" src={thumbOf(pinImagePath(d))} alt="" loading="lazy" decoding="async" />)}
                     </div>
                     <span className="grow"><strong>{p.title}</strong><br /><span className="small muted">{p.pins.length} {p.pins.length === 1 ? "pin" : "pins"} drafted, not scheduled</span></span>
                     <Link className="btn sm" href={`/studio/${id}`}>Review</Link>
@@ -142,7 +142,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
                 {rows.map((r) => (
                   <PinButton key={r.id} className="pin-open listrow" it={toItem(r, s.tz)} boards={boards} back="/" today={today}>
                     <span className="time">{fmt(r.publish_at, s.tz, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
-                    <img className="thumb" src={pinImagePath(r.pins)} alt="" />
+                    <img className="thumb" src={thumbOf(pinImagePath(r.pins))} alt="" loading="lazy" decoding="async" />
                     <span className="grow"><span style={{ fontWeight: 600 }}>{r.pins.title}</span><br /><span className="small muted">to {r.boards.name}</span></span>
                     <span className={`tag ${r.status}`}>{r.status}</span>
                   </PinButton>
@@ -157,7 +157,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
             <h2 id="needs-h">Needs you</h2>
             {fails.length ? fails.map((r) => (
               <div className="box row" key={r.id} style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
-                <img className="thumb" src={pinImagePath(r.pins)} alt="" />
+                <img className="thumb" src={thumbOf(pinImagePath(r.pins))} alt="" loading="lazy" decoding="async" />
                 <div className="grow stack" style={{ gap: 6 }}>
                   <strong>{r.pins.title}</strong>
                   <span className="small" style={{ color: "var(--status-failed-ink)" }}>{r.boards.name}: {r.error}</span>

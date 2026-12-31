@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import { THUMB_W } from "@/lib/pinimage.ts";
 import { db, type Box, type Pin, type Post, type Template } from "@/lib/db.ts";
 import { FALLBACK, FONTS, H, PinLayout, W, fontKey, photoList, withBrandFont } from "@/components/PinLayout.tsx";
 
@@ -65,8 +66,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   const text = (b: Box) => b.kind === "headline" ? pin.headline : b.kind === "subline" ? pin.subline : b.kind === "tagline" ? pin.tagline ?? "" : b.kind === "text" ? b.text ?? "" : host;
 
-  return new ImageResponse(
-    <PinLayout boxes={drawn} photo={photoFor} text={text} background={background} />,
-    { width: W, height: H, fonts, headers: { "Cache-Control": "public, max-age=300, s-maxage=86400" } },
-  );
+  // The URL changes whenever the pin or its template is saved (?v=), so browsers and the CDN can keep it for a year
+  const headers = { "Cache-Control": "public, max-age=31536000, immutable" };
+  const image = new ImageResponse(<PinLayout boxes={drawn} photo={photoFor} text={text} background={background} />, { width: W, height: H, fonts, headers });
+  if (q.get("w") !== String(THUMB_W)) return image;
+  const small = await sharp(Buffer.from(await image.arrayBuffer())).resize(THUMB_W).jpeg({ quality: 80 }).toBuffer();
+  return new Response(new Uint8Array(small), { headers: { ...headers, "Content-Type": "image/jpeg" } });
 }

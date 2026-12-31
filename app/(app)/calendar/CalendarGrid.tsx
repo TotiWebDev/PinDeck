@@ -6,6 +6,7 @@ import { reschedule, schedule } from "@/app/actions.ts";
 import { Submit } from "@/components/Submit.tsx";
 import { Modal, PinDialog, movable, type BoardOpt } from "@/components/PinDialog.tsx";
 import type { Item } from "@/lib/pinitem.ts";
+import { thumbOf } from "@/lib/pinimage.ts";
 
 type Day = { d: string; href: string; label: string; name: string; current: boolean; today: boolean; out: boolean; under: boolean; count?: string; items: Item[] };
 export type Draft = { id: string; src: string; title: string; postId: string; postTitle: string; url: string };
@@ -102,16 +103,16 @@ export function CalendarGrid({ view, header, days, drafts, draftCount, today, no
   const thumb = (it: Item) => (
     <button key={it.id} type="button" className={`thumb-btn${movable(it) ? " grab" : ""}`} aria-label={`${it.time} ${it.title} (${it.status})`}
       title={movable(it) ? `${it.title}: click for details, drag to another day` : it.title}
-      {...(movable(it) ? grabProps(it.src, canMove(it), moveTo(it)) : {})} onClick={click(() => setOpen(it))}>
-      <img className={`thumb ${it.status}`} src={it.src} alt="" draggable={false} />
+      {...(movable(it) ? grabProps(thumbOf(it.src), canMove(it), moveTo(it)) : {})} onClick={click(() => setOpen(it))}>
+      <img className={`thumb ${it.status}`} src={thumbOf(it.src)} alt="" loading="lazy" decoding="async" draggable={false} />
     </button>
   );
 
   const weekPin = (it: Item) => (
     <button type="button" className={`week-pin ${it.status}${movable(it) ? " grab" : ""}`} aria-label={`${it.time} ${it.title} (${it.status})`}
       title={movable(it) ? `${it.title}: click for details, drag to change day or time` : it.title}
-      {...(movable(it) ? grabProps(it.src, canMove(it), moveTo(it)) : {})} onClick={click(() => setOpen(it))}>
-      <img className={`thumb ${it.status}`} src={it.src} alt="" draggable={false} />
+      {...(movable(it) ? grabProps(thumbOf(it.src), canMove(it), moveTo(it)) : {})} onClick={click(() => setOpen(it))}>
+      <img className={`thumb ${it.status}`} src={thumbOf(it.src)} alt="" loading="lazy" decoding="async" draggable={false} />
       <span className="week-pin-text"><b>{it.time}</b> {it.title}</span>
     </button>
   );
@@ -161,9 +162,9 @@ export function CalendarGrid({ view, header, days, drafts, draftCount, today, no
               <div className="tray">
                 {drafts.map((d) => (
                   <button key={d.id} type="button" className="thumb-btn grab" title={`${d.title}: drag onto a day, or click to pick one`} aria-label={`Schedule ${d.title}`}
-                    {...grabProps(d.src, (at) => future(at.d, at.t), (at) => setPlacing({ draft: d, date: at.d, time: at.t }))}
+                    {...grabProps(thumbOf(d.src), (at) => future(at.d, at.t), (at) => setPlacing({ draft: d, date: at.d, time: at.t }))}
                     onClick={click(() => setPlacing({ draft: d, date: tomorrow }))}>
-                    <img className="thumb" src={d.src} alt="" draggable={false} />
+                    <img className="thumb" src={thumbOf(d.src)} alt="" loading="lazy" decoding="async" draggable={false} />
                   </button>
                 ))}
               </div>
@@ -184,7 +185,7 @@ export function CalendarGrid({ view, header, days, drafts, draftCount, today, no
               {selected.items.map((it) => (
                 <button key={it.id} type="button" className="listrow cal-row" onClick={() => setOpen(it)}>
                   <span className="time">{it.time}</span>
-                  <img className="thumb" src={it.src} alt="" />
+                  <img className="thumb" src={thumbOf(it.src)} alt="" loading="lazy" decoding="async" />
                   <span className="grow stack" style={{ gap: 4 }}><span style={{ fontWeight: 600, lineHeight: 1.3 }}>{it.title}</span><span className="small muted">{it.boardName}</span><span><span className={`tag ${it.status}`}>{it.status}</span></span></span>
                 </button>
               ))}
