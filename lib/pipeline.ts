@@ -1,4 +1,4 @@
-import { db, getSettings, must, type Board, type Pin, type Post, type Schedule, type Template } from "./db.ts";
+import { allRows, db, getSettings, must, type Board, type Pin, type Post, type Schedule, type Template } from "./db.ts";
 import { plan, type Busy, type Placement } from "./distribute.ts";
 import { writeCopy } from "./gemini.ts";
 import { createPin, pinStats } from "./pinterest.ts";
@@ -172,7 +172,7 @@ export async function planFill(pinIds: string[]): Promise<(Placement & { postId:
 
 /** Pins with no schedule still going out or already out (a failed one doesn't count), newest first. */
 export async function waitingPins() {
-  const rows = must(await db.from("pins").select("id, title, description, alt_text, updated_at, post_id, posts(title, url), schedules(status)").order("created_at", { ascending: false })) as unknown as
+  const rows = must(await allRows((from, to) => db.from("pins").select("id, title, description, alt_text, updated_at, post_id, posts(title, url), schedules(status)").order("created_at", { ascending: false }).order("id").range(from, to))) as unknown as
     { id: string; title: string; description: string; alt_text: string; updated_at: string; post_id: string; posts: { title: string; url: string }; schedules: { status: string }[] }[];
   return rows.filter((p) => !p.schedules.some((x) => x.status !== "failed"));
 }
@@ -186,7 +186,8 @@ export async function publishDue(limit = 10) {
   const due = must(await db.from("schedules").select("*").eq("status", "scheduled").lte("publish_at", new Date().toISOString()).order("publish_at").limit(limit)) as Schedule[];
   let ok = 0, failed = 0;
   for (const s of due) {
-    const claimed = must(await db.from("schedules").update({ status: "publishing" }).eq("id", s.id).eq("status", "scheduled").select("id"));
+    // publish_at becomes the claim time: the "interrupted" sweep above counts its 10 minutes from here, not from when the pin was due
+    const claimed = must(await db.from("schedules").update({ status: "publishing", publish_at: new Date().toISOString() }).eq("id", s.id).eq("status", "scheduled").select("id"));
     if (!claimed.length) continue;
     try {
       const pin = must(await db.from("pins").select("*, posts(url), templates(name)").eq("id", s.pin_id).single());

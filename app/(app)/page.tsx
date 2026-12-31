@@ -3,7 +3,7 @@ import { Submit } from "@/components/Submit.tsx";
 import { Flash } from "@/components/Flash.tsx";
 import { Icon } from "@/components/Icon.tsx";
 import { pinImagePath } from "@/lib/pinimage.ts";
-import { db, getSettings, must } from "@/lib/db.ts";
+import { allRows, db, getSettings, must } from "@/lib/db.ts";
 import { addDays, fmt, localDate, zonedToUtc } from "@/lib/time.ts";
 import { createPinsForPost, retry, retryAll } from "@/app/actions.ts";
 import { ITEM_SEL as SEL, toItem, type ItemRow as Row } from "@/lib/pinitem.ts";
@@ -29,10 +29,10 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "failed"),
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "scheduled").lt("publish_at", weekEnd),
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "published").gte("published_at", zonedToUtc(addDays(today, -7), "00:00", s.tz).toISOString()),
-    db.from("pins").select("id, updated_at, headline, posts(id, title), schedules(status)").order("created_at", { ascending: false }),
+    allRows((from, to) => db.from("pins").select("id, updated_at, headline, posts(id, title), schedules(status)").order("created_at", { ascending: false }).order("id").range(from, to)),
     db.from("posts").select("id, title, image_url, published_at, pins(id)").order("published_at", { ascending: false }).limit(1),
     db.from("boards").select("id, name").order("name"),
-    db.from("posts").select("id, title, categories, peak_months, pins(id, schedules(status, publish_at))").limit(2000),
+    allRows((from, to) => db.from("posts").select("id, title, categories, peak_months, pins(id, schedules(status, publish_at))").order("id").range(from, to)),
     db.from("schedules").select("id", { count: "exact", head: true }).eq("status", "scheduled").lt("publish_at", overdueBefore(s.last_tick_at)),
     db.from("schedules").select("error").eq("status", "failed").gte("publish_at", new Date(Date.now() - 86_400_000).toISOString()).limit(50),
   ]);

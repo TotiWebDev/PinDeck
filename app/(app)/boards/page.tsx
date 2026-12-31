@@ -1,4 +1,4 @@
-import { db, getSettings, must, type Board } from "@/lib/db.ts";
+import { allRows, db, getSettings, must, type Board } from "@/lib/db.ts";
 import { Submit } from "@/components/Submit.tsx";
 import { fmt } from "@/lib/time.ts";
 import { Flash } from "@/components/Flash.tsx";
@@ -11,7 +11,7 @@ export default async function Boards({ searchParams }: { searchParams: Promise<{
   const now = new Date().toISOString();
   const upcoming = must(await db.from("schedules").select("board_id").eq("status", "scheduled").gte("publish_at", now).lt("publish_at", new Date(Date.now() + 30 * 86_400_000).toISOString()));
   const last = must(await db.from("schedules").select("board_id, published_at").eq("status", "published").order("published_at", { ascending: false }).limit(1000));
-  const cats = [...new Set(must(await db.from("posts").select("categories")).flatMap((p) => p.categories as string[]))].sort();
+  const cats = [...new Set(must(await allRows((from, to) => db.from("posts").select("categories").order("id").range(from, to))).flatMap((p) => p.categories as string[]))].sort();
 
   return (
     <>

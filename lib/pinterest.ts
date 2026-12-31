@@ -27,12 +27,12 @@ async function tokenRequest(body: Record<string, string>) {
   });
   const json = await res.json();
   if (!res.ok) throw new Error(`Pinterest token error: ${json.message ?? res.status}`);
-  await db.from("settings").update({
+  must(await db.from("settings").update({
     pinterest_access_token: json.access_token,
     ...(json.refresh_token ? { pinterest_refresh_token: json.refresh_token } : {}),
     pinterest_token_expires_at: new Date(Date.now() + json.expires_in * 1000).toISOString(),
     ...(json.refresh_token_expires_in ? { pinterest_refresh_expires_at: new Date(Date.now() + json.refresh_token_expires_in * 1000).toISOString() } : {}),
-  }).eq("id", 1);
+  }).eq("id", 1)); // a token Pinterest gave but we failed to store must not show as "Connected"
   return json.access_token as string;
 }
 

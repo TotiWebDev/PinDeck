@@ -4,13 +4,13 @@ import { Nav } from "@/components/Nav.tsx";
 import { Search } from "@/components/Search.tsx";
 import { Mark } from "@/components/Mark.tsx";
 import { Icon } from "@/components/Icon.tsx";
-import { db, getSettings, must } from "@/lib/db.ts";
+import { allRows, db, getSettings, must } from "@/lib/db.ts";
 import { logout } from "@/app/actions.ts";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [s, pins] = await Promise.all([getSettings(), db.from("pins").select("id, schedules(status)")]);
+  const [s, pins] = await Promise.all([getSettings(), allRows((from, to) => db.from("pins").select("id, schedules(status)").order("id").range(from, to))]);
   const review = (must(pins) as { schedules: { status: string }[] }[]).filter((p) => !p.schedules.some((x) => x.status !== "failed")).length;
   return (
     <div className="shell">

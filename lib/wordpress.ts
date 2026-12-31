@@ -1,4 +1,4 @@
-import { db, must, type Post } from "./db.ts";
+import { allRows, db, must, type Post } from "./db.ts";
 import { stripHtml } from "./extract.ts";
 
 type WpPost = { id: number; link: string; date_gmt: string; title: { rendered: string }; categories: number[] };
@@ -35,7 +35,7 @@ export async function syncPosts(): Promise<Pick<Post, "id" | "wp_id" | "title">[
   for (const r of must(await db.from("posts").select("id, url").is("wp_id", null).in("url", rows.map((r) => r.url)))) {
     must(await db.from("posts").update({ wp_id: rows.find((x) => x.url === r.url)!.wp_id }).eq("id", r.id));
   }
-  const existing = new Set(must(await db.from("posts").select("wp_id").not("wp_id", "is", null)).map((r) => r.wp_id));
+  const existing = new Set(must(await allRows((from, to) => db.from("posts").select("wp_id").not("wp_id", "is", null).order("id").range(from, to))).map((r) => r.wp_id));
   // Nothing comes back from the upsert (select("*") once sent every article's text on each run); only new posts are read
   must(await db.from("posts").upsert(rows, { onConflict: "wp_id" }));
   const fresh = rows.map((r) => r.wp_id).filter((id) => !existing.has(id));

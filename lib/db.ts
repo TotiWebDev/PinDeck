@@ -36,5 +36,19 @@ export function must<T>(r: { data: T; error: { message: string } | null }): NonN
   return r.data as NonNullable<T>;
 }
 
+/**
+ * Every row of a query: Supabase's API returns at most 1,000 rows per request, so read 1,000 at a time until a short page.
+ * `query(from, to)` must end in .range(from, to) after an order that is stable (end with "id").
+ */
+export async function allRows<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>, size = 1000) {
+  const data: T[] = [];
+  for (let from = 0; ; from += size) {
+    const r = await query(from, from + size - 1);
+    if (r.error) return { data, error: r.error };
+    data.push(...(r.data ?? []));
+    if ((r.data ?? []).length < size) return { data, error: null };
+  }
+}
+
 // cache(): the layout and the page both ask for settings; one query per request serves both
 export const getSettings = cache(async (): Promise<Settings> => must(await db.from("settings").select("*").eq("id", 1).single()));

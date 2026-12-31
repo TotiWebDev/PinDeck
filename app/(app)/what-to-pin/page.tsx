@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Submit } from "@/components/Submit.tsx";
 import { Flash } from "@/components/Flash.tsx";
-import { db, getSettings, must } from "@/lib/db.ts";
+import { allRows, db, getSettings, must } from "@/lib/db.ts";
 import { boardPlan, type PBoard, type Pick, type PPost } from "@/lib/priorities.ts";
 import { addVariation, createPinsForPost } from "@/app/actions.ts";
 
@@ -13,7 +13,7 @@ export default async function WhatToPin({ searchParams }: { searchParams: Promis
   const [s, boardsRes, postsRes] = await Promise.all([
     getSettings(),
     db.from("boards").select("id, name, categories, priority").eq("active", true).order("name"),
-    db.from("posts").select("id, title, categories, board_ids, peak_months, published_at, pins(id, schedules(board_id, status, publish_at, outbound_clicks))").limit(2000),
+    allRows((from, to) => db.from("posts").select("id, title, categories, board_ids, peak_months, published_at, pins(id, schedules(board_id, status, publish_at, outbound_clicks))").order("id").range(from, to)),
   ]);
   const boards = must(boardsRes) as PBoard[];
   const plans = boardPlan(boards, must(postsRes) as unknown as PPost[], new Date(), s.board_repeat_days);
