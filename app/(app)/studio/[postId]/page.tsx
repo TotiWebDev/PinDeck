@@ -4,7 +4,7 @@ import { Submit } from "@/components/Submit.tsx";
 import { Flash } from "@/components/Flash.tsx";
 import { Steps } from "@/components/Steps.tsx";
 import { Icon } from "@/components/Icon.tsx";
-import { pinImagePath } from "@/lib/pinimage.ts";
+import { pinImagePath, thumbOf } from "@/lib/pinimage.ts";
 import { db, getSettings, must, type Board, type Pin, type Post, type Template } from "@/lib/db.ts";
 import { fmt, localDate, addDays } from "@/lib/time.ts";
 import { addVariation, createPinsForPost, schedule } from "@/app/actions.ts";
@@ -91,7 +91,7 @@ export default async function Studio({ params, searchParams }: { params: Promise
                 const p = pins.find((q) => q.id === x.pin_id)!;
                 return (
                   <div key={x.id} className="listrow">
-                    <img className="thumb" src={pinImagePath(p)} alt="" />
+                    <img className="thumb" src={thumbOf(pinImagePath(p))} alt="" loading="lazy" decoding="async" />
                     <span className="grow"><strong>{p.headline}</strong><br /><span className="small muted">{fmt(x.publish_at, s.tz)} · {x.boards.name}</span></span>
                     <span className={`tag ${x.status}`}>{x.status}</span>
                   </div>

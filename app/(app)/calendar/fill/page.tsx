@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Submit } from "@/components/Submit.tsx";
-import { pinImagePath } from "@/lib/pinimage.ts";
+import { pinImagePath, thumbOf } from "@/lib/pinimage.ts";
 import { db, getSettings, must } from "@/lib/db.ts";
 import { fmt, localDate } from "@/lib/time.ts";
 import { hm } from "@/lib/pinitem.ts";
@@ -51,7 +51,7 @@ export default async function Fill() {
                       <label key={x.pinId} className="listrow fill-row">
                         <input type="checkbox" name="pin_ids" value={x.pinId} defaultChecked aria-label={`Schedule ${p.title}`} />
                         <span className="time">{hm(x.at.toISOString(), s.tz)}</span>
-                        <img className="thumb" src={pinImagePath(p)} alt="" />
+                        <img className="thumb" src={thumbOf(pinImagePath(p))} alt="" loading="lazy" decoding="async" />
                         <span className="grow"><strong style={{ fontWeight: 600 }}>{p.title}</strong><br /><span className="small muted">{p.posts.title} · to {boardName.get(x.boardId)}</span></span>
                       </label>
                     );

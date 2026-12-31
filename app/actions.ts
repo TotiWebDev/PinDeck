@@ -11,7 +11,7 @@ import { bestTimes } from "@/lib/results.ts";
 import { boardsSynced, createBoard, fetchUsername, syncBoards } from "@/lib/pinterest.ts";
 import { zonedToUtc } from "@/lib/time.ts";
 import { BUILT_IN } from "@/lib/styles.ts";
-import { pinImagePath } from "@/lib/pinimage.ts";
+import { pinImagePath, thumbOf } from "@/lib/pinimage.ts";
 import { sendAlert } from "@/lib/alert.ts";
 import { describePhoto } from "@/lib/gemini.ts";
 
@@ -477,6 +477,8 @@ export async function saveTemplate(form: FormData) {
     const id = str(form, "template_id", 64);
     const row = { name: str(form, "name", 80) || "Untitled", boxes, active: form.get("active") === "on", ...(background_url ? { background_url } : {}), ...(font_url ? { font_url } : {}) };
     must(id ? await db.from("templates").update(row).eq("id", id) : await db.from("templates").insert(row));
+    // Pin images are cached by URL, and the URL carries the pin's updated_at: new stamp, new image
+    if (id) must(await db.from("pins").update({ updated_at: new Date().toISOString() }).eq("template_id", id)); // own layouts still take its background and font
     return "Template saved.";
   });
 }
@@ -507,7 +509,7 @@ export async function search(query: string): Promise<Hit[]> {
   return [
     ...must(posts).map((p): Hit => ({ kind: "Article", label: p.title, sub: "Open its pins", href: `/studio/${p.id}` })),
     ...(must(pins) as unknown as { id: string; title: string; updated_at: string; post_id: string; posts: { title: string } }[])
-      .map((p): Hit => ({ kind: "Pin", label: p.title, sub: p.posts.title, href: `/studio/${p.post_id}?pin=${p.id}`, img: pinImagePath(p) })),
+      .map((p): Hit => ({ kind: "Pin", label: p.title, sub: p.posts.title, href: `/studio/${p.post_id}?pin=${p.id}`, img: thumbOf(pinImagePath(p)) })),
     ...must(boards).map((b): Hit => ({ kind: "Board", label: b.name, sub: "Its pins on the calendar", href: `/calendar?board=${b.id}` })),
   ];
 }
