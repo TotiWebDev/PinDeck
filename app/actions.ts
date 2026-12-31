@@ -14,7 +14,6 @@ import { BUILT_IN } from "@/lib/styles.ts";
 import { pinImagePath } from "@/lib/pinimage.ts";
 import { sendAlert } from "@/lib/alert.ts";
 import { describePhoto } from "@/lib/gemini.ts";
-import sharp from "sharp";
 
 const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
 const int = (f: FormData, k: string, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(f.get(k)) || min)));
@@ -304,9 +303,12 @@ export async function altFromPhoto(postId: string, photo: string): Promise<{ tex
     const post = must(await db.from("posts").select("title").eq("id", postId).single());
     const r = await fetch(photo);
     if (!r.ok) throw new Error(`Could not load the photo (${r.status}).`);
-    // Smaller JPEG: any format Gemini reads, and fewer tokens
-    const data = await sharp(Buffer.from(await r.arrayBuffer())).rotate().resize(1024, 1024, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
-    return { text: await describePhoto({ data, type: "image/jpeg" }, post.title) };
+    // Sent as is (no sharp here: importing it put ~19 MB into every page's Vercel function). Blog photos are WebP, JPEG or PNG.
+    const type = (r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(type)) throw new Error(`Gemini can't read this photo's format (${type || "unknown"}).`);
+    const data = Buffer.from(await r.arrayBuffer());
+    if (data.length > 15_000_000) throw new Error("The photo is too large to describe (over 15 MB).");
+    return { text: await describePhoto({ data, type }, post.title) };
   } catch (e) { return failed(e); }
 }
 
